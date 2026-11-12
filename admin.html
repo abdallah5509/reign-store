@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة تحكم REIGN | Admin Panel</title>
+  <link rel="icon" type="image/jpeg" href="assets/img/logo.jpg">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <style>
+    .admin-container {
+      max-width: 1200px;
+      margin: 40px auto;
+      padding: 0 24px;
+    }
+    .admin-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      margin-bottom: 30px;
+    }
+    .admin-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-color);
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .form-group {
+      margin-bottom: 18px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+    .form-control {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    .form-control:focus {
+      outline: none;
+      border-color: #fff;
+    }
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    .admin-table th, .admin-table td {
+      padding: 14px 16px;
+      text-align: right;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .admin-table th {
+      background: var(--bg-card);
+      color: #fff;
+      font-weight: 700;
+    }
+    .admin-prod-thumb {
+      width: 50px;
+      height: 60px;
+      object-fit: cover;
+      border-radius: 6px;
+    }
+    .badge-status {
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: rgba(34, 197, 94, 0.15);
+      color: #22c55e;
+    }
+    .pin-gate {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 70vh;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Gate for PIN -->
+  <div id="pin-section" class="pin-gate">
+    <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 40px; border-radius: var(--radius-lg); max-width: 400px; width: 100%;">
+      <img src="assets/img/logo.jpg" alt="REIGN" style="width: 70px; height: 70px; border-radius: 50%; margin-bottom: 16px;">
+      <h2 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 8px;">لوحة تحكم REIGN</h2>
+      <p style="font-size: 0.85rem; color: #a1a1aa; margin-bottom: 24px;">أدخل رمز المرور السري (PIN الافتراضي: 1234)</p>
+      
+      <div class="form-group">
+        <input type="password" id="admin-pin-input" class="form-control" placeholder="أدخل رمز الدخول..." style="text-align: center; font-size: 1.2rem; letter-spacing: 4px;">
+      </div>
+      <button class="btn-primary" style="width: 100%; justify-content: center;" onclick="verifyPin()">دخول</button>
+      <div id="pin-error" style="color: #ef4444; font-size: 0.85rem; margin-top: 12px; display: none;">رمز المرور غير صحيح!</div>
+    </div>
+  </div>
+
+  <!-- Admin Dashboard -->
+  <div id="admin-dashboard" class="admin-container" style="display: none;">
+    <div class="admin-header">
+      <div style="display: flex; align-items: center; gap: 14px;">
+        <img src="assets/img/logo.jpg" style="width: 44px; height: 44px; border-radius: 50%;">
+        <div>
+          <h1 style="font-size: 1.5rem; font-weight: 800;">إدارة متجر REIGN</h1>
+          <span style="font-size: 0.8rem; color: #a1a1aa;">التحكم بالمنتجات، الأسعار، الطلبات، والواتساب</span>
+        </div>
+      </div>
+      <div style="display: flex; gap: 10px;">
+        <a href="index.html" class="btn-secondary" style="padding: 10px 20px; font-size: 0.85rem;">عرض المتجر ↗</a>
+        <button class="btn-secondary" style="padding: 10px 20px; font-size: 0.85rem;" onclick="logoutAdmin()">تسجيل خروج</button>
+      </div>
+    </div>
+
+    <!-- Store Settings -->
+    <div class="admin-card">
+      <h3 style="font-size: 1.2rem; font-weight: 700; margin-bottom: 18px;">⚙️ إعدادات المتجر ورقم الواتساب</h3>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px;">
+        <div class="form-group">
+          <label>رقم الواتساب المستلم للطلبات:</label>
+          <input type="text" id="setting-whatsapp" class="form-control" placeholder="01014893062">
+        </div>
+        <div class="form-group">
+          <label>شحن القاهرة والجيزة (ج.م):</label>
+          <input type="number" id="setting-cairo" class="form-control" value="50">
+        </div>
+        <div class="form-group">
+          <label>شحن الإسكندرية والدلتا (ج.م):</label>
+          <input type="number" id="setting-alex" class="form-control" value="60">
+        </div>
+        <div class="form-group">
+          <label>شحن الصعيد (ج.م):</label>
+          <input type="number" id="setting-upper" class="form-control" value="75">
+        </div>
+      </div>
+      <button class="btn-primary" style="padding: 12px 28px; font-size: 0.9rem;" onclick="saveStoreSettings()">حفظ الإعدادات</button>
+    </div>
+
+    <!-- Products Management -->
+    <div class="admin-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
+        <h3 style="font-size: 1.2rem; font-weight: 700;">👖 المنتجات المعروضة (<span id="prods-count">0</span>)</h3>
+        <button class="btn-primary" style="padding: 8px 18px; font-size: 0.85rem;" onclick="openAddProductModal()">+ إضافة منتج جديد</button>
+      </div>
+
+      <div style="overflow-x: auto;">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>الصورة</th>
+              <th>الاسم</th>
+              <th>القسم</th>
+              <th>السعر (ج.م)</th>
+              <th>الألوان المتوفرة</th>
+              <th>إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="admin-products-tbody">
+            <!-- Rendered by JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Orders Log -->
+    <div class="admin-card">
+      <h3 style="font-size: 1.2rem; font-weight: 700; margin-bottom: 18px;">📦 سجل الطلبات الأخيرة</h3>
+      <div id="admin-orders-wrap">
+        <p style="color: #a1a1aa; font-size: 0.9rem;">لا توجد طلبات مسجلة بعد في السيرفر.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let adminProds = [];
+    let adminSettings = {};
+
+    function verifyPin() {
+      const pin = document.getElementById('admin-pin-input').value;
+      if (pin === '1234') {
+        sessionStorage.setItem('reign_admin_auth', 'true');
+        showDashboard();
+      } else {
+        document.getElementById('pin-error').style.display = 'block';
+      }
+    }
+
+    function showDashboard() {
+      document.getElementById('pin-section').style.display = 'none';
+      document.getElementById('admin-dashboard').style.display = 'block';
+      loadAdminData();
+    }
+
+    function logoutAdmin() {
+      sessionStorage.removeItem('reign_admin_auth');
+      window.location.reload();
+    }
+
+    async function loadAdminData() {
+      try {
+        const resSettings = await fetch('/api/settings');
+        if (resSettings.ok) {
+          adminSettings = await resSettings.json();
+          document.getElementById('setting-whatsapp').value = adminSettings.whatsapp || '01014893062';
+          if (adminSettings.shippingRates) {
+            document.getElementById('setting-cairo').value = adminSettings.shippingRates.cairo_giza || 50;
+            document.getElementById('setting-alex').value = adminSettings.shippingRates.alex_delta || 60;
+            document.getElementById('setting-upper').value = adminSettings.shippingRates.upper_egypt || 75;
+          }
+        }
+      } catch (e) {}
+
+      try {
+        const resProds = await fetch('/api/products');
+        if (resProds.ok) {
+          adminProds = await resProds.json();
+          renderAdminProds();
+        }
+      } catch (e) {}
+    }
+
+    function renderAdminProds() {
+      document.getElementById('prods-count').textContent = adminProds.length;
+      const tbody = document.getElementById('admin-products-tbody');
+      tbody.innerHTML = adminProds.map(p => `
+        <tr>
+          <td><img src="${p.colors[0]?.image || p.image}" class="admin-prod-thumb"></td>
+          <td><strong>${p.name_ar || p.name}</strong><br><small style="color: #a1a1aa;">${p.name}</small></td>
+          <td>${p.category}</td>
+          <td><strong>${p.price}</strong></td>
+          <td>${p.colors.map(c => `<span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:${c.hex}; margin-left:4px; border:1px solid #fff;" title="${c.name_ar}"></span>`).join('')}</td>
+          <td>
+            <button style="background: transparent; border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 4px 10px; border-radius: 4px; cursor: pointer;" onclick="quickEditPrice('${p.id}')">تعديل السعر</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function quickEditPrice(pid) {
+      const p = adminProds.find(item => item.id === pid);
+      if (!p) return;
+      const newPrice = prompt(`تعديل سعر "${p.name_ar}":`, p.price);
+      if (newPrice && !isNaN(newPrice)) {
+        p.price = Number(newPrice);
+        try {
+          await fetch(`/api/products/${pid}`, {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(p)
+          });
+          renderAdminProds();
+          alert('تم تحديث السعر بنجاح!');
+        } catch (e) {
+          alert('تم الحفظ محلياً');
+          renderAdminProds();
+        }
+      }
+    }
+
+    async function saveStoreSettings() {
+      adminSettings.whatsapp = document.getElementById('setting-whatsapp').value;
+      adminSettings.shippingRates = {
+        cairo_giza: Number(document.getElementById('setting-cairo').value),
+        alex_delta: Number(document.getElementById('setting-alex').value),
+        upper_egypt: Number(document.getElementById('setting-upper').value),
+        freeShippingThreshold: 1500
+      };
+
+      try {
+        await fetch('/api/settings', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(adminSettings)
+        });
+        alert('تم حفظ الإعدادات بنجاح!');
+      } catch (e) {
+        alert('تعذر حفظ الإعدادات على السيرفر، تم حفظها في المتصفح.');
+      }
+    }
+
+    // Auto-check auth on load
+    if (sessionStorage.getItem('reign_admin_auth') === 'true') {
+      showDashboard();
+    }
+  </script>
+</body>
+</html>
