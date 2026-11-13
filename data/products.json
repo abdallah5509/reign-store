@@ -1,165 +1,77 @@
 [
   {
-    "id": "reign-signature-wide-leg",
-    "name": "REIGN Signature Wide-Leg Sweatpants",
-    "name_ar": "سويت بانتس وايد ليج رين الأساسي",
+    "id": "reign-signature-black",
+    "name": "REIGN Signature Wide-Leg Sweatpants — Onyx Black",
+    "name_ar": "سويت بانتس وايد ليج رين — أسود نفاث",
     "subtitle": "The Wide-Leg Statement — Built For Movement, Designed To Stand Out",
     "subtitle_ar": "قصة وايد ليج عصرية تمنحك أقصى راحة وحضور مميز",
-    "price": 750,
+    "price": 870,
+    "old_price": 1100,
+    "discount": "وفر 230 ج.م",
     "category": "wide-leg",
     "featured": true,
     "badge": "الأكثر طلباً",
     "badge_en": "Best Seller",
-    "description": "سويت بانتس بقصة وايد ليج واسعة من خامة ميلتون قطن مصري فاخر ثقيل وفائق النعومة. مصمم ليمنحك الراحة القصوى والحرية الكاملة أثناء الحركة مع استايل ستريت وير راقي يناسب جميع خروجاتك اليومية والتمارين.",
+    "image": "assets/img/products/model_black.jpg",
+    "hover_image": "assets/img/products/waistband_detail.jpg",
+    "description": "سويت بانتس بقصة وايد ليج واسعة من خامة ميلتون قطن مصري فاخر ثقيل وفائق النعومة مع تطريز بارز لشعار REIGN، كمر مطاطي متين مع تكت جودة فاخرة وجيوب جانبية عميقة.",
     "features": [
       "خامة قطن مصري ثقيل (Heavyweight Cotton Fleece) بنعومة فائقة",
       "قصة واسعة مريحة من الخصر حتى الكاحل (Relaxed Wide-Leg Drape)",
-      "شعار REIGN مطرز بدقة عالية على الفخذ الأيسر",
-      "حبل شد متين مع أطراف معدنية مخصصة وخصر مطاطي مرن",
-      "جيوب جانبية عميقة عملية وعالية التحمل",
-      "مقاوم للوبر والانكماش بعد الغسيل المتكرر"
+      "شعار REIGN مطرز بدقة عالية 3D على الفخذ الأيسر",
+      "كمر مطاطي عريض مع تكت قماش فاخر وحبل شد متين",
+      "جيوب جانبية عميقة عالية التحمل",
+      "مقاوم للوبر والانكماش"
     ],
-    "colors": [
-      {
-        "id": "black",
-        "name": "Onyx Black",
-        "name_ar": "أسود نفاث",
-        "hex": "#111111",
-        "image": "assets/img/products/post_12.jpg",
-        "gallery": [
-          "assets/img/products/post_12.jpg",
-          "assets/img/products/post_1.jpg",
-          "assets/img/products/post_11.jpg",
-          "assets/img/products/post_5.jpg"
-        ]
-      },
-      {
-        "id": "heather-grey",
-        "name": "Heather Grey",
-        "name_ar": "رمادي فاتح ميلانج",
-        "hex": "#b0b3b8",
-        "image": "assets/img/products/post_9.jpg",
-        "gallery": [
-          "assets/img/products/post_9.jpg",
-          "assets/img/products/post_2.jpg",
-          "assets/img/products/post_5.jpg"
-        ]
-      },
-      {
-        "id": "charcoal",
-        "name": "Charcoal Slate",
-        "name_ar": "رمادي داكن شاركول",
-        "hex": "#40454d",
-        "image": "assets/img/products/post_10.jpg",
-        "gallery": [
-          "assets/img/products/post_10.jpg",
-          "assets/img/products/post_3.jpg",
-          "assets/img/products/post_7.jpg",
-          "assets/img/products/post_5.jpg"
-        ]
-      }
-    ],
-    "sizes": ["S", "M", "L", "XL", "XXL"],
-    "stock": {
-      "black": {"S": 12, "M": 20, "L": 25, "XL": 18, "XXL": 10},
-      "heather-grey": {"S": 10, "M": 15, "L": 18, "XL": 14, "XXL": 8},
-      "charcoal": {"S": 14, "M": 22, "L": 24, "XL": 16, "XXL": 9}
-    }
+    "sizes": ["S", "M", "L", "XL", "XXL"]
   },
   {
-    "id": "reign-heavyweight-cargo",
-    "name": "REIGN Utility Cargo Wide-Leg Pants",
-    "name_ar": "بنطلون كارجو وايد ليج يوتيليتي",
-    "subtitle": "Tactical Comfort with Deep Bellows Pockets",
-    "subtitle_ar": "تصميم كارجو عملي بجيوب واسعة ولمسة عصرية",
-    "price": 820,
-    "category": "cargo",
+    "id": "reign-signature-grey",
+    "name": "REIGN Signature Wide-Leg Sweatpants — Heather Grey",
+    "name_ar": "سويت بانتس وايد ليج رين — رمادي ميلانج",
+    "subtitle": "Rule Your Comfort — Ultra-Soft Egyptian Heavyweight Fleece",
+    "subtitle_ar": "خامة ميلتون ثقيل معالج بنعومة فائقة ولون رمادي راقي",
+    "price": 870,
+    "old_price": 1100,
+    "discount": "وفر 230 ج.م",
+    "category": "wide-leg",
     "featured": true,
-    "badge": "إصدار جديد",
-    "badge_en": "New Drop",
-    "description": "بنطلون كارجو بقصة وايد ليج فضفاضة مع جيوب جانبية متعددة وعميقة. مصنوع من قماش قطني معالج عالي المتانة يوفر توازناً مثالياً بين الطابع التكتيكي والراحة اليومية الاستثنائية.",
+    "badge": "إصدار شتوي",
+    "badge_en": "Winter Drop",
+    "image": "assets/img/products/model_grey.jpg",
+    "hover_image": "assets/img/products/reign_hangers.jpg",
+    "description": "سويت بانتس بلون رمادي ميلانج فاخر، نسيج حراري خفيف الوزن وقوي التماسك يسمح بالتنفس ويوفر راحة مطلقة طوال اليوم.",
     "features": [
-      "جيوب كارجو عملية مغلقة بأزرار كبس مخفية",
-      "أربطة سفلية بالكاحل للتحويل بين نمط الوايد ليج والنمط المزموم (Jogger)",
-      "قماش متين عالي الجودة ومقاوم للتآكل",
-      "حزام خصر مطاطي مزدوج مع حبل شد قوي",
-      "تطريز شعار REIGN المميز"
+      "نسيج قطني ممشط فائق النعومة",
+      "حزام خصر مرن وأربطة شد بلون متناسق",
+      "شعار REIGN مطرز بدقة بيضاء",
+      "قصة انسيابية تغطي الحذاء الرياضي بأناقة",
+      "خياطة مزدوجة لمتانة استثنائية"
     ],
-    "colors": [
-      {
-        "id": "black",
-        "name": "Onyx Black",
-        "name_ar": "أسود نفاث",
-        "hex": "#111111",
-        "image": "assets/img/products/post_1.jpg",
-        "gallery": [
-          "assets/img/products/post_1.jpg",
-          "assets/img/products/post_12.jpg"
-        ]
-      },
-      {
-        "id": "charcoal",
-        "name": "Charcoal Slate",
-        "name_ar": "رمادي داكن شاركول",
-        "hex": "#40454d",
-        "image": "assets/img/products/post_3.jpg",
-        "gallery": [
-          "assets/img/products/post_3.jpg",
-          "assets/img/products/post_10.jpg"
-        ]
-      }
-    ],
-    "sizes": ["S", "M", "L", "XL", "XXL"],
-    "stock": {
-      "black": {"S": 15, "M": 18, "L": 20, "XL": 12, "XXL": 6},
-      "charcoal": {"S": 10, "M": 14, "L": 16, "XL": 10, "XXL": 5}
-    }
+    "sizes": ["S", "M", "L", "XL", "XXL"]
   },
   {
-    "id": "reign-relaxed-track-pant",
-    "name": "REIGN Relaxed Track Pant",
-    "name_ar": "تراك بانتس رين الرياضي المريح",
-    "subtitle": "Engineered for Athleisure & Street Movement",
-    "subtitle_ar": "خفة وانسيابية مثالية للنادي ولإطلالتك الكاجوال",
-    "price": 690,
-    "category": "track",
+    "id": "reign-signature-charcoal",
+    "name": "REIGN Signature Wide-Leg Sweatpants — Charcoal Slate",
+    "name_ar": "سويت بانتس وايد ليج رين — رمادي داكن شاركول",
+    "subtitle": "Athleisure & Street Movement — Precision Cut",
+    "subtitle_ar": "لون شاركول غامق فخم مثالي للتمارين والخروجات الكاجوال",
+    "price": 870,
+    "old_price": 1100,
+    "discount": "وفر 230 ج.م",
+    "category": "wide-leg",
     "featured": false,
-    "badge": "أساسي",
-    "badge_en": "Essential",
-    "description": "تراك بانتس كلاسيكي مصمم للتدريب والأيام المليئة بالحركة. نسيج بوليستر وقطن تقني يسمح بمرور الهواء ويحافظ على جفاف الجسم وبرودته مع مظهر عصري مرتب.",
+    "badge": "حصري",
+    "badge_en": "Exclusive",
+    "image": "assets/img/products/model_charcoal.jpg",
+    "hover_image": "assets/img/products/waistband_detail.jpg",
+    "description": "تصميم رياضي عصري يجمع بين عملية الجيم وأناقة الستريت وير، مقاوم للتمزق ويوفر مرونة غير مقيدة في كل حركة.",
     "features": [
-      "نسيج تقني قابل للتنفس وسريع الجفاف",
-      "خطوط حياكة انسيابية على طول الساقين لإعطاء مظهر متناسق",
-      "سوست جانبية بالكاحل لسهولة الارتداء والخلع مع الأحذية الرياضية",
-      "شعار REIGN العاكس للضوء في الإضاءة الخافتة"
+      "قماش قطني ثقيل يمنح دفئاً وملمساً ناعماً",
+      "قصة عريضة تسمح بحرية التدريب والحركة",
+      "تطريز REIGN عالي الجودة",
+      "حبل خصر بأطراف مخصصة وجيوب مبطنة"
     ],
-    "colors": [
-      {
-        "id": "heather-grey",
-        "name": "Heather Grey",
-        "name_ar": "رمادي فاتح ميلانج",
-        "hex": "#b0b3b8",
-        "image": "assets/img/products/post_2.jpg",
-        "gallery": [
-          "assets/img/products/post_2.jpg",
-          "assets/img/products/post_9.jpg"
-        ]
-      },
-      {
-        "id": "black",
-        "name": "Onyx Black",
-        "name_ar": "أسود نفاث",
-        "hex": "#111111",
-        "image": "assets/img/products/post_12.jpg",
-        "gallery": [
-          "assets/img/products/post_12.jpg"
-        ]
-      }
-    ],
-    "sizes": ["S", "M", "L", "XL", "XXL"],
-    "stock": {
-      "heather-grey": {"S": 8, "M": 12, "L": 15, "XL": 10, "XXL": 5},
-      "black": {"S": 12, "M": 15, "L": 18, "XL": 12, "XXL": 7}
-    }
+    "sizes": ["S", "M", "L", "XL", "XXL"]
   }
 ]

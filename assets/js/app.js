@@ -71,25 +71,16 @@ function renderProducts() {
   }
 
   grid.innerHTML = filtered.map(p => {
-    const defaultColor = p.colors[0];
-    const defaultImg = defaultColor.image || p.image;
+    const mainImg = p.image || 'assets/img/placeholder.svg';
+    const hoverImg = p.hover_image || mainImg;
     
     return `
-      <div class="product-card" id="card-${p.id}" data-selected-color="${defaultColor.id}" data-selected-size="${p.sizes[1] || p.sizes[0]}">
-        <div class="product-media">
-          <img src="${defaultImg}" alt="${p.name}" class="product-img" id="img-${p.id}">
+      <div class="product-card" id="card-${p.id}" data-selected-size="${p.sizes[1] || p.sizes[0]}">
+        <div class="product-media" 
+             onmouseenter="if('${hoverImg}' !== '${mainImg}') this.querySelector('.product-img').src='${hoverImg}'" 
+             onmouseleave="this.querySelector('.product-img').src='${mainImg}'">
+          <img src="${mainImg}" alt="${p.name}" class="product-img" id="img-${p.id}">
           ${p.badge ? `<span class="product-badge">${p.badge}</span>` : ''}
-          
-          <div class="product-colors">
-            ${p.colors.map((c, idx) => `
-              <span 
-                class="color-dot ${idx === 0 ? 'active' : ''}" 
-                style="background-color: ${c.hex};" 
-                title="${c.name_ar}"
-                onclick="selectCardColor('${p.id}', '${c.id}', '${c.image}', this)">
-              </span>
-            `).join('')}
-          </div>
         </div>
 
         <div class="product-info">
@@ -98,7 +89,9 @@ function renderProducts() {
 
           <div class="product-price-row">
             <span class="product-price">${p.price}</span>
+            ${p.old_price ? `<span class="product-price-old">${p.old_price}</span>` : ''}
             <span class="product-currency">${storeSettings.currency || 'ج.م'}</span>
+            ${p.discount ? `<span class="product-discount-tag">${p.discount}</span>` : ''}
           </div>
 
           <div class="size-selector-row">
@@ -121,7 +114,7 @@ function renderProducts() {
               </svg>
               إضافة للسلة
             </button>
-            <button type="button" class="btn-card-quick" title="تفاصيل سريعة" onclick="openQuickView('${p.id}')">
+            <button type="button" class="btn-card-quick" title="تكبير الصورة والتفاصيل" onclick="openQuickView('${p.id}')">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>
               </svg>
@@ -132,26 +125,6 @@ function renderProducts() {
     `;
   }).join('');
 }
-
-// Select Card Color
-window.selectCardColor = function(productId, colorId, imgUrl, el) {
-  const card = document.getElementById(`card-${productId}`);
-  if (!card) return;
-  card.setAttribute('data-selected-color', colorId);
-  
-  const img = document.getElementById(`img-${productId}`);
-  if (img && imgUrl) {
-    img.style.opacity = '0.3';
-    setTimeout(() => {
-      img.src = imgUrl;
-      img.style.opacity = '1';
-    }, 150);
-  }
-
-  const dots = card.querySelectorAll('.color-dot');
-  dots.forEach(d => d.classList.remove('active'));
-  el.classList.add('active');
-};
 
 // Select Card Size
 window.selectCardSize = function(productId, size, el) {
@@ -170,11 +143,8 @@ window.addCardToCart = function(productId) {
   const product = productsData.find(p => p.id === productId);
   if (!card || !product) return;
 
-  const colorId = card.getAttribute('data-selected-color') || product.colors[0].id;
   const size = card.getAttribute('data-selected-size') || product.sizes[0];
-  const colorObj = product.colors.find(c => c.id === colorId) || product.colors[0];
-
-  const cartItemId = `${product.id}-${colorId}-${size}`;
+  const cartItemId = `${product.id}-${size}`;
   const existing = cart.find(item => item.cartItemId === cartItemId);
 
   if (existing) {
@@ -185,10 +155,8 @@ window.addCardToCart = function(productId) {
       id: product.id,
       name: product.name_ar || product.name,
       price: product.price,
-      color: colorObj.name_ar,
-      colorId: colorObj.id,
       size: size,
-      image: colorObj.image || product.colors[0].image,
+      image: product.image || 'assets/img/placeholder.svg',
       qty: 1
     });
   }
@@ -196,7 +164,7 @@ window.addCardToCart = function(productId) {
   saveCart();
   updateCartUI();
   openCartDrawer();
-  showToast(`تمت إضافة ${product.name_ar || product.name} (${colorObj.name_ar} - مقاس ${size}) إلى سلتك`);
+  showToast(`تمت إضافة ${product.name_ar || product.name} (مقاس ${size}) إلى سلتك`);
 };
 
 // Setup Event Listeners
@@ -311,12 +279,12 @@ function updateCartUI() {
   let shipping = 50;
   if (govSelect) {
     const gov = govSelect.value;
-    if (gov === 'alex' || gov === 'delta') shipping = storeSettings.shippingRates.alex_delta || 60;
-    else if (gov === 'upper') shipping = storeSettings.shippingRates.upper_egypt || 75;
-    else shipping = storeSettings.shippingRates.cairo_giza || 50;
+    if (gov === 'alex' || gov === 'delta') shipping = storeSettings.shippingRates?.alex_delta || 60;
+    else if (gov === 'upper') shipping = storeSettings.shippingRates?.upper_egypt || 75;
+    else shipping = storeSettings.shippingRates?.cairo_giza || 50;
   }
 
-  if (subtotal >= (storeSettings.shippingRates.freeShippingThreshold || 1500)) {
+  if (subtotal >= (storeSettings.shippingRates?.freeShippingThreshold || 1500)) {
     shipping = 0;
   }
 
@@ -325,7 +293,7 @@ function updateCartUI() {
       <img src="${item.image}" alt="${item.name}" class="cart-item-img">
       <div class="cart-item-details">
         <h4 class="cart-item-name">${item.name}</h4>
-        <span class="cart-item-meta">اللون: ${item.color} | المقاس: ${item.size}</span>
+        <span class="cart-item-meta">${item.color ? `اللون: ${item.color} | ` : ''}المقاس: ${item.size}</span>
         <span class="cart-item-price">${item.price * item.qty} ${storeSettings.currency || 'ج.م'}</span>
         
         <div class="cart-qty-ctrl">
@@ -377,22 +345,35 @@ window.checkoutViaWhatsApp = function() {
   const govName = govSelect ? govSelect.options[govSelect.selectedIndex].text : 'القاهرة / الجيزة';
 
   const subtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+  let shipping = 50;
+  if (govSelect) {
+    const gov = govSelect.value;
+    if (gov === 'alex' || gov === 'delta') shipping = storeSettings.shippingRates?.alex_delta || 60;
+    else if (gov === 'upper') shipping = storeSettings.shippingRates?.upper_egypt || 75;
+    else shipping = storeSettings.shippingRates?.cairo_giza || 50;
+  }
+  if (subtotal >= (storeSettings.shippingRates?.freeShippingThreshold || 1500)) {
+    shipping = 0;
+  }
+  const grandTotal = subtotal + shipping;
   
   let msg = `*طلب جديد من موقع REIGN | PREMIUM SPORTSWEAR* 👑\n\n`;
   msg += `*المنتجات المطلوبة:*\n`;
   cart.forEach((item, idx) => {
     msg += `${idx + 1}. *${item.name}*\n`;
-    msg += `   - اللون: ${item.color}\n`;
+    if (item.color) msg += `   - اللون: ${item.color}\n`;
     msg += `   - المقاس: ${item.size}\n`;
     msg += `   - الكمية: ${item.qty}\n`;
     msg += `   - السعر: ${item.price * item.qty} ج.م\n\n`;
   });
 
   msg += `--------------------------\n`;
-  msg += `*إجمالي المنتجات:* ${subtotal} ج.م\n`;
+  msg += `*قيمة المنتجات:* ${subtotal} ج.م\n`;
   msg += `*المحافظة:* ${govName}\n`;
+  msg += `*مصاريف الشحن:* ${shipping === 0 ? 'مجاناً' : shipping + ' ج.م'}\n`;
+  msg += `*المجموع الكلي:* ${grandTotal} ج.م\n`;
   msg += `*طريقة الدفع:* الدفع عند الاستلام مع إمكانية المعاينة والقياس 🚚\n\n`;
-  msg += `_برجاء تأكيد الطلب لإرسال الاسم والعنوان بالتفصيل._`;
+  msg += `_برجاء تأكيد الطلب لإرسال الاسم ورقم الهاتف والعنوان بالتفصيل._`;
 
   const waUrl = `https://wa.me/${formattedPhone}?text=${encodeURIComponent(msg)}`;
   window.open(waUrl, '_blank');
