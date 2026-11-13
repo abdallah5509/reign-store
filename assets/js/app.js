@@ -2,7 +2,7 @@
 let productsData = [];
 let storeSettings = {
   brandName: "REIGN",
-  whatsapp: "01014893062",
+  whatsapp: "01277141615",
   currency: "ج.م",
   shippingRates: {
     cairo_giza: 50,
@@ -333,7 +333,7 @@ window.checkoutViaWhatsApp = function() {
     return;
   }
 
-  const phone = storeSettings.whatsapp || "01014893062";
+  const phone = storeSettings.whatsapp || "01277141615";
   const formattedPhone = phone.startsWith('0') ? '2' + phone : phone;
 
   const govSelect = document.getElementById('cart-governorate');

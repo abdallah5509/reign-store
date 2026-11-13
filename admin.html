@@ -131,7 +131,7 @@
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px;">
         <div class="form-group">
           <label>رقم الواتساب المستلم للطلبات:</label>
-          <input type="text" id="setting-whatsapp" class="form-control" placeholder="01014893062">
+          <input type="text" id="setting-whatsapp" class="form-control" placeholder="01277141615">
         </div>
         <div class="form-group">
           <label>شحن القاهرة والجيزة (ج.م):</label>
@@ -214,7 +214,7 @@
         const resSettings = await fetch('/api/settings');
         if (resSettings.ok) {
           adminSettings = await resSettings.json();
-          document.getElementById('setting-whatsapp').value = adminSettings.whatsapp || '01014893062';
+          document.getElementById('setting-whatsapp').value = adminSettings.whatsapp || '01277141615';
           if (adminSettings.shippingRates) {
             document.getElementById('setting-cairo').value = adminSettings.shippingRates.cairo_giza || 50;
             document.getElementById('setting-alex').value = adminSettings.shippingRates.alex_delta || 60;
