@@ -23,7 +23,16 @@
       "جيوب جانبية عميقة عالية التحمل",
       "مقاوم للوبر والانكماش"
     ],
-    "sizes": ["S", "M", "L", "XL", "XXL"]
+    "sizes": [
+      "M, L",
+      "XL, XXL"
+    ],
+    "has_discount": true,
+    "images": [
+      "assets/img/products/model_black.jpg",
+      "assets/img/products/waistband_detail.jpg",
+      "assets/img/products/reign_hangers.jpg"
+    ]
   },
   {
     "id": "reign-signature-grey",
@@ -48,7 +57,15 @@
       "قصة انسيابية تغطي الحذاء الرياضي بأناقة",
       "خياطة مزدوجة لمتانة استثنائية"
     ],
-    "sizes": ["S", "M", "L", "XL", "XXL"]
+    "sizes": [
+      "M, L",
+      "XL, XXL"
+    ],
+    "has_discount": true,
+    "images": [
+      "assets/img/products/model_grey.jpg",
+      "assets/img/products/reign_hangers.jpg"
+    ]
   },
   {
     "id": "reign-signature-charcoal",
@@ -72,6 +89,15 @@
       "تطريز REIGN عالي الجودة",
       "حبل خصر بأطراف مخصصة وجيوب مبطنة"
     ],
-    "sizes": ["S", "M", "L", "XL", "XXL"]
+    "sizes": [
+      "M, L",
+      "XL, XXL"
+    ],
+    "has_discount": true,
+    "images": [
+      "assets/img/products/model_charcoal.jpg",
+      "assets/img/products/waistband_detail.jpg",
+      "assets/img/products/reign_hangers.jpg"
+    ]
   }
 ]

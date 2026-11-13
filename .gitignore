@@ -1,0 +1,14 @@
+# Binaries & Tools
+.tools/
+cloudflared.exe
+*.exe
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
