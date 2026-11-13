@@ -7,8 +7,7 @@ let storeSettings = {
   shippingRates: {
     cairo_giza: 50,
     alex_delta: 60,
-    upper_egypt: 75,
-    freeShippingThreshold: 1500
+    upper_egypt: 75
   }
 };
 
@@ -284,10 +283,6 @@ function updateCartUI() {
     else shipping = storeSettings.shippingRates?.cairo_giza || 50;
   }
 
-  if (subtotal >= (storeSettings.shippingRates?.freeShippingThreshold || 1500)) {
-    shipping = 0;
-  }
-
   list.innerHTML = cart.map(item => `
     <div class="cart-item">
       <img src="${item.image}" alt="${item.name}" class="cart-item-img">
@@ -307,7 +302,7 @@ function updateCartUI() {
   `).join('');
 
   if (subtotalEl) subtotalEl.textContent = `${subtotal} ${storeSettings.currency || 'ج.م'}`;
-  if (shippingEl) shippingEl.textContent = shipping === 0 ? 'مجاناً 🎁' : `${shipping} ${storeSettings.currency || 'ج.م'}`;
+  if (shippingEl) shippingEl.textContent = `${shipping} ${storeSettings.currency || 'ج.م'}`;
   if (totalEl) totalEl.textContent = `${subtotal + shipping} ${storeSettings.currency || 'ج.م'}`;
 }
 
@@ -352,9 +347,6 @@ window.checkoutViaWhatsApp = function() {
     else if (gov === 'upper') shipping = storeSettings.shippingRates?.upper_egypt || 75;
     else shipping = storeSettings.shippingRates?.cairo_giza || 50;
   }
-  if (subtotal >= (storeSettings.shippingRates?.freeShippingThreshold || 1500)) {
-    shipping = 0;
-  }
   const grandTotal = subtotal + shipping;
   
   let msg = `*طلب جديد من موقع REIGN | PREMIUM SPORTSWEAR* 👑\n\n`;
@@ -370,7 +362,7 @@ window.checkoutViaWhatsApp = function() {
   msg += `--------------------------\n`;
   msg += `*قيمة المنتجات:* ${subtotal} ج.م\n`;
   msg += `*المحافظة:* ${govName}\n`;
-  msg += `*مصاريف الشحن:* ${shipping === 0 ? 'مجاناً' : shipping + ' ج.م'}\n`;
+  msg += `*مصاريف الشحن:* ${shipping} ج.م\n`;
   msg += `*المجموع الكلي:* ${grandTotal} ج.م\n`;
   msg += `*طريقة الدفع:* الدفع عند الاستلام مع إمكانية المعاينة والقياس 🚚\n\n`;
   msg += `_برجاء تأكيد الطلب لإرسال الاسم ورقم الهاتف والعنوان بالتفصيل._`;
