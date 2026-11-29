@@ -13,6 +13,36 @@ const REIGN_API_ORIGIN = (typeof window !== 'undefined' && window.location && wi
     return origFetch(input, init);
   };
 })();
+function resolveAssetUrl(src) {
+  const clean = String(src || '').trim();
+  if (!clean) return '';
+  const lower = clean.toLowerCase();
+  if (lower.startsWith('javascript:') || lower.startsWith('vbscript:')) return '';
+  if (!REIGN_API_ORIGIN) return clean;
+  if (/^(https?:|data:|blob:)/i.test(clean)) return clean;
+  const rel = clean.replace(/^\/+/, '');
+  if (rel.startsWith('assets/img/uploads/') || rel.startsWith('assets/img/receipts/')) {
+    return `${REIGN_API_ORIGIN}/${rel}`;
+  }
+  return clean;
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+const DEFAULT_HERO_BADGE = "THE SIGNATURE DROP · 3 COLORWAYS";
+const DEFAULT_HERO_SLIDES = [
+  { image: "assets/img/hero/hero_slide_grey.jpg", label: "HEATHER GREY · رمادي فاتح" },
+  { image: "assets/img/hero/hero_slide_charcoal.jpg", label: "CHARCOAL SLATE · رمادي فحمي" },
+  { image: "assets/img/hero/hero_slide_black.jpg", label: "ONYX BLACK · أسود فاحم" }
+];
+
 let productsData = [];
 let storeSettings = {
   storeName: "REIGN",
@@ -24,10 +54,13 @@ let storeSettings = {
   },
   shippingRates: {
     cairo_giza: 60,
+    sharqia: 70,
     alex_delta: 70,
     upper_egypt: 85
   },
-  announcement: "شحن سريع لجميع محافظات مصر · معاينة وقياس قبل الاستلام 👑"
+  announcement: "شحن سريع لجميع محافظات مصر · معاينة وقياس قبل الاستلام 👑",
+  heroBadge: DEFAULT_HERO_BADGE,
+  heroSlides: DEFAULT_HERO_SLIDES.map((s) => ({ ...s }))
 };
 
 let cart = JSON.parse(localStorage.getItem('reign_cart') || '[]');
@@ -433,6 +466,19 @@ function applyDynamicStoreSettings() {
   if (annEl && storeSettings.announcement) {
     annEl.textContent = storeSettings.announcement;
   }
+  const badgeEl = document.getElementById('hero-card-badge') || document.querySelector('.hero-card-badge');
+  if (badgeEl && storeSettings.heroBadge !== undefined) {
+    const badgeText = String(storeSettings.heroBadge || '').trim();
+    if (badgeText) {
+      badgeEl.textContent = badgeText;
+      badgeEl.style.display = '';
+    } else {
+      badgeEl.style.display = 'none';
+    }
+  }
+  if (Array.isArray(storeSettings.heroSlides) && storeSettings.heroSlides.length) {
+    renderDynamicHeroSlides(storeSettings.heroSlides);
+  }
 }
 
 // Load Products from live MongoDB API (fallback to static JSON)
@@ -488,7 +534,7 @@ function renderProducts() {
       cardImgIndex[p.id] = 0;
     }
     const currentIdx = cardImgIndex[p.id] || 0;
-    const activeImg = imgs[currentIdx] || imgs[0];
+    const activeImg = resolveAssetUrl(imgs[currentIdx] || imgs[0]);
 
     const hasDiscount = p.has_discount !== false && p.old_price && p.price < p.old_price;
     const defaultSize = (p.sizes && p.sizes[0]) ? p.sizes[0] : 'M, L';
@@ -596,7 +642,7 @@ window.goToCardImg = function(productId, targetIdx) {
   if (imgEl) {
     imgEl.style.opacity = '0.3';
     setTimeout(() => {
-      imgEl.src = imgs[targetIdx];
+      imgEl.src = resolveAssetUrl(imgs[targetIdx]);
       imgEl.style.opacity = '1';
     }, 120);
   }
@@ -622,7 +668,7 @@ window.openQuickView = function(productId) {
   qvQuantity = 1;
 
   const imgs = p.images && p.images.length ? p.images : [p.image, p.hover_image].filter(Boolean);
-  const activeImg = imgs[qvActiveIndex] || imgs[0] || 'assets/img/placeholder.svg';
+  const activeImg = resolveAssetUrl(imgs[qvActiveIndex] || imgs[0] || 'assets/img/placeholder.svg');
   const hasDiscount = p.has_discount !== false && p.old_price && p.price < p.old_price;
   const discountText = p.discount || (p.old_price ? `وفر ${p.old_price - p.price} ج.م` : '');
   const currency = storeSettings.currency || 'ج.م';
@@ -657,7 +703,7 @@ window.openQuickView = function(productId) {
           <div class="qv-thumbs-row">
             ${imgs.map((src, i) => `
               <div class="qv-thumb ${i === qvActiveIndex ? 'active' : ''}" onclick="setQvImg(${i})" id="qv-thumb-${i}">
-                <img src="${src}" alt="صورة ${i + 1}">
+                <img src="${resolveAssetUrl(src)}" alt="صورة ${i + 1}">
               </div>
             `).join('')}
           </div>
@@ -970,7 +1016,7 @@ window.setQvImg = function(index) {
   if (largeImg) {
     largeImg.style.opacity = '0.3';
     setTimeout(() => {
-      largeImg.src = imgs[index];
+      largeImg.src = resolveAssetUrl(imgs[index]);
       largeImg.style.opacity = '1';
     }, 120);
   }
@@ -1204,124 +1250,200 @@ function setupEventListeners() {
   });
 }
 
-// Hero Slideshow Carousel (Auto-rotating, Touch & Arrows)
+// Hero Slideshow Carousel (Dynamic, Auto-rotating, Touch & Arrows)
+const heroSliderState = {
+  currentIndex: 0,
+  autoPlayTimer: null,
+  slides: [],
+  dots: [],
+  renderedKey: '',
+  intervalMs: 3500
+};
+
+function renderDynamicHeroSlides(slidesInput) {
+  const slider = document.getElementById('hero-slider');
+  const track = document.getElementById('hero-slides-track');
+  const dotsContainer = document.getElementById('hero-dots');
+  if (!slider || !track) return;
+
+  const validSlides = (Array.isArray(slidesInput) ? slidesInput : [])
+    .filter((s) => s && typeof s === 'object' && String(s.image || '').trim())
+    .map((s) => ({
+      image: resolveAssetUrl(s.image),
+      label: String(s.label || '').trim()
+    }))
+    .filter((s) => s.image);
+
+  if (!validSlides.length) return;
+
+  const nextKey = JSON.stringify(validSlides);
+  if (heroSliderState.renderedKey === nextKey && track.querySelectorAll('.hero-slide').length === validSlides.length) {
+    return;
+  }
+  heroSliderState.renderedKey = nextKey;
+
+  track.innerHTML = validSlides.map((slide, idx) => {
+    const safeSrc = escapeHtml(slide.image);
+    const labelText = slide.label;
+    const altText = labelText ? `REIGN — ${escapeHtml(labelText)}` : `REIGN Showcase ${idx + 1}`;
+    const titleAttr = labelText ? ` title="عرض تفاصيل ${escapeHtml(labelText)}"` : '';
+    const labelHtml = labelText ? `<div class="hero-slide-badge-color">${escapeHtml(labelText)}</div>` : '';
+    return `
+              <div class="hero-slide ${idx === 0 ? 'active' : ''}" data-index="${idx}" onclick="document.getElementById('catalog').scrollIntoView({behavior:'smooth'})"${titleAttr}>
+                <img src="${safeSrc}" alt="${altText}" class="hero-slide-img" loading="${idx === 0 ? 'eager' : 'lazy'}">
+                ${labelHtml}
+              </div>`;
+  }).join('');
+
+  if (dotsContainer) {
+    dotsContainer.innerHTML = validSlides.length > 1
+      ? validSlides.map((_, idx) => `<button type="button" class="hero-dot ${idx === 0 ? 'active' : ''}" data-index="${idx}" aria-label="صورة ${idx + 1}"></button>`).join('')
+      : '';
+  }
+
+  initHeroSlider();
+}
+
 function initHeroSlider() {
   const slider = document.getElementById('hero-slider');
   if (!slider) return;
 
   const track = document.getElementById('hero-slides-track');
-  const slides = slider.querySelectorAll('.hero-slide');
-  const dots = slider.querySelectorAll('.hero-dot');
+  const dotsContainer = document.getElementById('hero-dots');
   const prevBtn = document.getElementById('hero-prev');
   const nextBtn = document.getElementById('hero-next');
+  if (!track) return;
 
-  if (!slides.length || !track) return;
+  heroSliderState.slides = slider.querySelectorAll('.hero-slide');
+  heroSliderState.dots = slider.querySelectorAll('.hero-dot');
+  if (!heroSliderState.slides.length) return;
 
-  let currentIndex = 0;
-  let autoPlayTimer = null;
-  const INTERVAL = 3500; // 3.5 seconds
+  if (!heroSliderState.renderedKey) {
+    const initialSlides = Array.from(heroSliderState.slides).map((el) => ({
+      image: resolveAssetUrl(el.querySelector('img')?.getAttribute('src') || ''),
+      label: (el.querySelector('.hero-slide-badge-color')?.textContent || '').trim()
+    }));
+    heroSliderState.renderedKey = JSON.stringify(initialSlides);
+  }
+
+  const showControls = heroSliderState.slides.length > 1;
+  if (prevBtn) prevBtn.style.display = showControls ? '' : 'none';
+  if (nextBtn) nextBtn.style.display = showControls ? '' : 'none';
+  if (dotsContainer) dotsContainer.style.display = showControls ? '' : 'none';
 
   function goToSlide(index) {
+    const count = heroSliderState.slides.length;
+    if (!count) return;
     if (index < 0) {
-      currentIndex = slides.length - 1;
-    } else if (index >= slides.length) {
-      currentIndex = 0;
+      heroSliderState.currentIndex = count - 1;
+    } else if (index >= count) {
+      heroSliderState.currentIndex = 0;
     } else {
-      currentIndex = index;
+      heroSliderState.currentIndex = index;
     }
 
-    track.style.transform = `translateX(-${currentIndex * 100}%)`;
+    track.style.transform = `translateX(-${heroSliderState.currentIndex * 100}%)`;
 
-    slides.forEach((s, idx) => {
-      s.classList.toggle('active', idx === currentIndex);
+    heroSliderState.slides.forEach((s, idx) => {
+      s.classList.toggle('active', idx === heroSliderState.currentIndex);
     });
-
-    dots.forEach((dot, idx) => {
-      dot.classList.toggle('active', idx === currentIndex);
+    heroSliderState.dots.forEach((dot, idx) => {
+      dot.classList.toggle('active', idx === heroSliderState.currentIndex);
     });
   }
 
   function nextSlide() {
-    goToSlide(currentIndex + 1);
+    goToSlide(heroSliderState.currentIndex + 1);
   }
 
   function prevSlide() {
-    goToSlide(currentIndex - 1);
+    goToSlide(heroSliderState.currentIndex - 1);
+  }
+
+  function stopAutoPlay() {
+    if (heroSliderState.autoPlayTimer) {
+      clearInterval(heroSliderState.autoPlayTimer);
+      heroSliderState.autoPlayTimer = null;
+    }
   }
 
   function startAutoPlay() {
     stopAutoPlay();
-    autoPlayTimer = setInterval(nextSlide, INTERVAL);
-  }
-
-  function stopAutoPlay() {
-    if (autoPlayTimer) {
-      clearInterval(autoPlayTimer);
-      autoPlayTimer = null;
+    if (heroSliderState.slides.length > 1) {
+      heroSliderState.autoPlayTimer = setInterval(nextSlide, heroSliderState.intervalMs);
     }
   }
 
-  if (nextBtn) {
-    nextBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      nextSlide();
-      startAutoPlay();
-    });
-  }
+  if (slider.dataset.heroBound !== 'true') {
+    slider.dataset.heroBound = 'true';
 
-  if (prevBtn) {
-    prevBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      prevSlide();
-      startAutoPlay();
-    });
-  }
-
-  dots.forEach(dot => {
-    dot.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const idx = parseInt(dot.getAttribute('data-index'), 10);
-      goToSlide(idx);
-      startAutoPlay();
-    });
-  });
-
-  slider.addEventListener('mouseenter', stopAutoPlay);
-  slider.addEventListener('mouseleave', startAutoPlay);
-
-  // Mobile Touch Swipe
-  let touchStartX = 0;
-  let touchEndX = 0;
-  let hasMoved = false;
-
-  slider.addEventListener('touchstart', (e) => {
-    touchStartX = e.changedTouches[0].screenX;
-    hasMoved = false;
-    stopAutoPlay();
-  }, { passive: true });
-
-  slider.addEventListener('touchmove', () => {
-    hasMoved = true;
-  }, { passive: true });
-
-  slider.addEventListener('touchend', (e) => {
-    touchEndX = e.changedTouches[0].screenX;
-    const diff = touchEndX - touchStartX;
-    if (hasMoved && Math.abs(diff) > 35) {
-      if (diff < 0) {
+    if (nextBtn) {
+      nextBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
         nextSlide();
-      } else {
-        prevSlide();
-      }
+        startAutoPlay();
+      });
     }
-    startAutoPlay();
-  }, { passive: true });
+
+    if (prevBtn) {
+      prevBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        prevSlide();
+        startAutoPlay();
+      });
+    }
+
+    if (dotsContainer) {
+      dotsContainer.addEventListener('click', (e) => {
+        const dot = e.target.closest('.hero-dot');
+        if (!dot) return;
+        e.stopPropagation();
+        const idx = parseInt(dot.getAttribute('data-index'), 10);
+        if (!Number.isNaN(idx)) {
+          goToSlide(idx);
+          startAutoPlay();
+        }
+      });
+    }
+
+    slider.addEventListener('mouseenter', stopAutoPlay);
+    slider.addEventListener('mouseleave', startAutoPlay);
+
+    // Mobile Touch Swipe
+    let touchStartX = 0;
+    let touchEndX = 0;
+    let hasMoved = false;
+
+    slider.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+      hasMoved = false;
+      stopAutoPlay();
+    }, { passive: true });
+
+    slider.addEventListener('touchmove', () => {
+      hasMoved = true;
+    }, { passive: true });
+
+    slider.addEventListener('touchend', (e) => {
+      touchEndX = e.changedTouches[0].screenX;
+      const diff = touchEndX - touchStartX;
+      if (hasMoved && Math.abs(diff) > 35 && heroSliderState.slides.length > 1) {
+        if (diff < 0) {
+          nextSlide();
+        } else {
+          prevSlide();
+        }
+      }
+      startAutoPlay();
+    }, { passive: true });
+  }
 
   goToSlide(0);
   startAutoPlay();
 }
 
 window.initHeroSlider = initHeroSlider;
+window.renderDynamicHeroSlides = renderDynamicHeroSlides;
 
 // Cart Drawer open / close (Real Optical Liquid Glass)
 function openCartDrawer() {
@@ -1390,7 +1512,7 @@ function updateCartUI() {
 
   list.innerHTML = cart.map(item => `
     <div class="cart-item">
-      <img src="${item.image}" alt="${item.name}" class="cart-item-img">
+      <img src="${resolveAssetUrl(item.image)}" alt="${item.name}" class="cart-item-img">
       <div class="cart-item-details">
         <h4 class="cart-item-name">${item.name}</h4>
         <span class="cart-item-meta">${item.color ? `اللون: ${item.color} | ` : ''}المقاس: ${item.size}</span>

@@ -13,6 +13,21 @@
     "upper_egypt": 85
   },
   "announcement": "شحن سريع لجميع محافظات مصر · معاينة وقياس قبل الاستلام 👑",
+  "heroBadge": "THE SIGNATURE DROP · 3 COLORWAYS",
+  "heroSlides": [
+    {
+      "image": "assets/img/hero/hero_slide_grey.jpg",
+      "label": "HEATHER GREY · رمادي فاتح"
+    },
+    {
+      "image": "assets/img/hero/hero_slide_charcoal.jpg",
+      "label": "CHARCOAL SLATE · رمادي فحمي"
+    },
+    {
+      "image": "assets/img/hero/hero_slide_black.jpg",
+      "label": "ONYX BLACK · أسود فاحم"
+    }
+  ],
   "sizeGuide": {
     "M": {
       "weight": "55 - 70 كجم",

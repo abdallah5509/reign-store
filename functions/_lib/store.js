@@ -36,6 +36,31 @@ export async function ensureSchema(db) {
   schemaInitialized = true;
 }
 
+export const DEFAULT_HERO_BADGE = "THE SIGNATURE DROP · 3 COLORWAYS";
+export const DEFAULT_HERO_SLIDES = [
+  { image: "assets/img/hero/hero_slide_grey.jpg", label: "HEATHER GREY · رمادي فاتح" },
+  { image: "assets/img/hero/hero_slide_charcoal.jpg", label: "CHARCOAL SLATE · رمادي فحمي" },
+  { image: "assets/img/hero/hero_slide_black.jpg", label: "ONYX BLACK · أسود فاحم" }
+];
+
+export function sanitizeHeroSlides(raw) {
+  if (!Array.isArray(raw)) {
+    return DEFAULT_HERO_SLIDES.map((s) => ({ ...s }));
+  }
+  const cleaned = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const image = String(item.image || "").trim();
+    if (!image) continue;
+    const lower = image.toLowerCase();
+    if (lower.startsWith("javascript:") || lower.startsWith("vbscript:")) continue;
+    const label = String(item.label || "").trim().slice(0, 120);
+    cleaned.push({ image, label });
+    if (cleaned.length >= 12) break;
+  }
+  return cleaned.length > 0 ? cleaned : DEFAULT_HERO_SLIDES.map((s) => ({ ...s }));
+}
+
 export function defaultSettings() {
   return {
     storeName: "REIGN",
@@ -52,6 +77,8 @@ export function defaultSettings() {
       upper_egypt: 85
     },
     announcement: "شحن سريع لجميع محافظات مصر · معاينة وقياس قبل الاستلام 👑",
+    heroBadge: DEFAULT_HERO_BADGE,
+    heroSlides: DEFAULT_HERO_SLIDES.map((s) => ({ ...s })),
     sizeGuide: {
       M: { weight: "55 - 70 كجم", height: "165 - 175 سم", waist: "30 - 32" },
       L: { weight: "70 - 85 كجم", height: "173 - 183 سم", waist: "33 - 35" },
@@ -81,6 +108,8 @@ export function sanitizeSettings(raw) {
       upper_egypt: Math.max(0, Number(rates.upper_egypt ?? base.shippingRates.upper_egypt) || 0)
     },
     announcement: typeof src.announcement === "string" ? src.announcement.trim() : base.announcement,
+    heroBadge: src.heroBadge !== undefined ? String(src.heroBadge).trim().slice(0, 100) : base.heroBadge,
+    heroSlides: sanitizeHeroSlides(src.heroSlides),
     sizeGuide: src.sizeGuide && typeof src.sizeGuide === "object" ? src.sizeGuide : base.sizeGuide
   };
 }

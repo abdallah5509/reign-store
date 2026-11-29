@@ -544,6 +544,80 @@
       gap: 18px;
     }
 
+    /* Hero Slider Admin Rows */
+    .hero-admin-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .hero-admin-row {
+      display: grid;
+      grid-template-columns: 76px minmax(0, 1fr) auto;
+      gap: 14px;
+      align-items: center;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .hero-admin-thumb-wrap {
+      position: relative;
+      width: 76px;
+      height: 96px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+      background: #000;
+      flex-shrink: 0;
+    }
+
+    .hero-admin-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .hero-admin-index {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      background: rgba(0, 0, 0, 0.78);
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .hero-admin-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .hero-admin-fields .form-group {
+      margin-bottom: 0;
+    }
+
+    .hero-admin-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .btn-icon-mini {
+      padding: 7px 10px;
+      font-size: 0.78rem;
+      line-height: 1.2;
+    }
+
     /* Toast */
     #admin-toast {
       position: fixed;
@@ -565,6 +639,16 @@
     @media (max-width: 640px) {
       .form-grid {
         grid-template-columns: 1fr;
+      }
+      .hero-admin-row {
+        grid-template-columns: 1fr;
+      }
+      .hero-admin-thumb-wrap {
+        width: 100%;
+        height: 160px;
+      }
+      .hero-admin-actions {
+        justify-content: flex-start;
       }
       .dash-header {
         flex-direction: column;
@@ -744,6 +828,43 @@
 
       <div class="admin-prods-grid" id="admin-prods-grid">
         <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- Hero Slider Management Section -->
+    <section class="section-card" id="hero-slider-section">
+      <div class="section-header" style="flex-wrap:wrap; gap:12px;">
+        <div>
+          <h2 class="section-title">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+            إدارة صور السلايدر الرئيسي (أول الصفحة)
+          </h2>
+          <p style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 4px;">
+            تحكم كامل في الصور المتحركة بأول صفحة المتجر: ارفع صور من جهازك أو أضف روابط، غيّر النص على كل صورة، ورتّب أو احذف الصور في أي وقت.
+          </p>
+        </div>
+        <button type="button" class="btn btn-dark" onclick="addHeroSlideItem()">
+          ➕ إضافة صورة جديدة للسلايدر
+        </button>
+      </div>
+
+      <div class="form-group" style="max-width: 440px;">
+        <label for="setting-hero-badge">🏷️ الشارة العلوية للسلايدر (اختياري — اتركه فارغاً لإخفائه):</label>
+        <input type="text" id="setting-hero-badge" class="form-control" placeholder="مثال: THE SIGNATURE DROP · 3 COLORWAYS" maxlength="100">
+      </div>
+
+      <div class="hero-admin-list" id="admin-hero-slides-list">
+        <!-- Rendered by JS -->
+      </div>
+
+      <div style="margin-top: 18px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-white" id="save-hero-slides-btn" onclick="saveHeroSlidesSettings()">
+          💾 حفظ صور السلايدر وتطبيقها فوراً ✓
+        </button>
+        <button type="button" class="btn btn-dark" onclick="resetHeroSlidesToDefault()">
+          ↺ استرجاع الصور الافتراضية
+        </button>
+        <span style="font-size:0.78rem; color:var(--text-secondary);">الحد الأقصى 12 صورة · يُفضّل صور طولية عالية الجودة</span>
       </div>
     </section>
 
@@ -1450,7 +1571,28 @@
       if (modal) modal.style.display = 'none';
     };
 
-    // Settings directly synced with MongoDB
+    const DEFAULT_HERO_BADGE = 'THE SIGNATURE DROP · 3 COLORWAYS';
+    const DEFAULT_HERO_SLIDES = [
+      { image: 'assets/img/hero/hero_slide_grey.jpg', label: 'HEATHER GREY · رمادي فاتح' },
+      { image: 'assets/img/hero/hero_slide_charcoal.jpg', label: 'CHARCOAL SLATE · رمادي فحمي' },
+      { image: 'assets/img/hero/hero_slide_black.jpg', label: 'ONYX BLACK · أسود فاحم' }
+    ];
+    let heroSlidesState = DEFAULT_HERO_SLIDES.map(s => ({ ...s }));
+
+    function resolveAdminAssetUrl(src) {
+      const clean = String(src || '').trim();
+      if (!clean) return 'assets/img/placeholder.svg';
+      const lower = clean.toLowerCase();
+      if (lower.startsWith('javascript:') || lower.startsWith('vbscript:')) return 'assets/img/placeholder.svg';
+      if (/^(https?:|data:|blob:)/i.test(clean)) return clean;
+      const rel = clean.replace(/^\/+/, '');
+      if (REIGN_API_ORIGIN && (rel.startsWith('assets/img/uploads/') || rel.startsWith('assets/img/receipts/'))) {
+        return REIGN_API_ORIGIN + '/' + rel;
+      }
+      return clean;
+    }
+
+    // Settings directly synced with server storage
     async function loadSettings() {
       try { localStorage.removeItem('reign_custom_settings'); } catch (e) {}
       try {
@@ -1469,6 +1611,7 @@
           fillSettingsInputs(currentSettings);
         }
       } catch (err) {}
+      renderAdminHeroSlides();
     }
 
     function fillSettingsInputs(s) {
@@ -1482,12 +1625,171 @@
       setVal('setting-ship-delta', rates.alex_delta ?? 70);
       setVal('setting-ship-upper', rates.upper_egypt ?? 85);
       setVal('setting-announcement', s.announcement || '');
+      setVal('setting-hero-badge', s && s.heroBadge !== undefined ? s.heroBadge : DEFAULT_HERO_BADGE);
+
+      const incomingSlides = s && Array.isArray(s.heroSlides) && s.heroSlides.length ? s.heroSlides : DEFAULT_HERO_SLIDES;
+      heroSlidesState = incomingSlides.map(item => ({
+        image: String((item && item.image) || '').trim(),
+        label: String((item && item.label) || '').trim()
+      }));
+      renderAdminHeroSlides();
+    }
+
+    function renderAdminHeroSlides() {
+      const container = document.getElementById('admin-hero-slides-list');
+      if (!container) return;
+
+      if (!heroSlidesState.length) {
+        container.innerHTML = `<div style="text-align:center; padding:24px; color:var(--text-secondary); border:1px dashed var(--border-color); border-radius:12px;">لا توجد صور في السلايدر حالياً — اضغط "إضافة صورة جديدة"</div>`;
+        return;
+      }
+
+      container.innerHTML = heroSlidesState.map((slide, idx) => {
+        const imgPreview = escapeHtml(resolveAdminAssetUrl(slide.image));
+        return `
+          <div class="hero-admin-row" data-hero-index="${idx}">
+            <div class="hero-admin-thumb-wrap">
+              <img id="hero-slide-thumb-${idx}" src="${imgPreview}" alt="صورة ${idx + 1}" class="hero-admin-thumb" onerror="this.src='assets/img/placeholder.svg'">
+              <span class="hero-admin-index">#${idx + 1}</span>
+            </div>
+
+            <div class="hero-admin-fields">
+              <div class="form-group">
+                <label for="hero-slide-img-${idx}">🔗 رابط أو مسار الصورة:</label>
+                <input type="text" id="hero-slide-img-${idx}" class="form-control" dir="ltr" placeholder="assets/img/hero/..." value="${escapeHtml(slide.image)}" oninput="updateHeroSlideField(${idx}, 'image', this.value)">
+              </div>
+              <div class="form-group">
+                <label for="hero-slide-label-${idx}">🏷️ النص أسفل الصورة (اختياري):</label>
+                <input type="text" id="hero-slide-label-${idx}" class="form-control" placeholder="مثال: HEATHER GREY · رمادي فاتح" maxlength="120" value="${escapeHtml(slide.label)}" oninput="updateHeroSlideField(${idx}, 'label', this.value)">
+              </div>
+            </div>
+
+            <div class="hero-admin-actions">
+              <label class="btn btn-dark btn-icon-mini" style="cursor:pointer; margin:0;" title="رفع صورة من الجهاز">
+                📁 رفع صورة
+                <input type="file" accept="image/*" style="display:none;" onchange="handleHeroSlideUpload(this, ${idx})">
+              </label>
+              <button type="button" class="btn btn-dark btn-icon-mini" title="تحريك لأعلى" onclick="moveHeroSlideItem(${idx}, -1)" ${idx === 0 ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>⬆️</button>
+              <button type="button" class="btn btn-dark btn-icon-mini" title="تحريك لأسفل" onclick="moveHeroSlideItem(${idx}, 1)" ${idx === heroSlidesState.length - 1 ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>⬇️</button>
+              <button type="button" class="btn btn-dark btn-icon-mini" style="color:#ef4444; border-color:rgba(239,68,68,0.35);" title="حذف الصورة" onclick="removeHeroSlideItem(${idx})" ${heroSlidesState.length <= 1 ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.updateHeroSlideField = function(idx, field, value) {
+      if (!heroSlidesState[idx]) return;
+      heroSlidesState[idx][field] = String(value || '');
+      if (field === 'image') {
+        const thumb = document.getElementById(`hero-slide-thumb-${idx}`);
+        if (thumb) thumb.src = resolveAdminAssetUrl(value);
+      }
+    };
+
+    window.addHeroSlideItem = function() {
+      if (heroSlidesState.length >= 12) {
+        showToast('الحد الأقصى 12 صورة في السلايدر الرئيسي');
+        return;
+      }
+      heroSlidesState.push({ image: '', label: '' });
+      renderAdminHeroSlides();
+      const lastInput = document.getElementById(`hero-slide-img-${heroSlidesState.length - 1}`);
+      if (lastInput) lastInput.focus();
+    };
+
+    window.moveHeroSlideItem = function(idx, delta) {
+      const targetIdx = idx + delta;
+      if (targetIdx < 0 || targetIdx >= heroSlidesState.length) return;
+      const moved = heroSlidesState.splice(idx, 1)[0];
+      heroSlidesState.splice(targetIdx, 0, moved);
+      renderAdminHeroSlides();
+    };
+
+    window.removeHeroSlideItem = function(idx) {
+      if (heroSlidesState.length <= 1) {
+        showToast('يجب الإبقاء على صورة واحدة على الأقل في السلايدر');
+        return;
+      }
+      heroSlidesState.splice(idx, 1);
+      renderAdminHeroSlides();
+    };
+
+    window.resetHeroSlidesToDefault = function() {
+      heroSlidesState = DEFAULT_HERO_SLIDES.map(s => ({ ...s }));
+      const badgeEl = document.getElementById('setting-hero-badge');
+      if (badgeEl) badgeEl.value = DEFAULT_HERO_BADGE;
+      renderAdminHeroSlides();
+      showToast('تمت استعادة الصور الافتراضية — اضغط "حفظ صور السلايدر" لتطبيقها');
+    };
+
+    async function persistStoreSettings(payload, btnEl, defaultBtnText, successMsg) {
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'جاري الحفظ...'; }
+      try {
+        const res = await fetch('/api/settings', {
+          method: 'PUT',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(payload)
+        });
+        if (res.status === 401) return logoutAdmin();
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error || 'فشل حفظ الإعدادات');
+        currentSettings = json.data;
+        showToast(successMsg);
+        return json.data;
+      } catch (e) {
+        showToast(e.message || 'حدث خطأ أثناء حفظ الإعدادات');
+        return null;
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = defaultBtnText; }
+      }
+    }
+
+    async function saveHeroSlidesSettings() {
+      const validSlides = [];
+      for (const slide of heroSlidesState) {
+        const img = String(slide.image || '').trim();
+        if (!img) continue;
+        const lower = img.toLowerCase();
+        if (lower.startsWith('javascript:') || lower.startsWith('vbscript:')) {
+          showToast('يوجد رابط صورة غير صالح في السلايدر');
+          return;
+        }
+        validSlides.push({
+          image: img,
+          label: String(slide.label || '').trim().slice(0, 120)
+        });
+      }
+
+      if (!validSlides.length) {
+        showToast('أضف صورة واحدة صالحة على الأقل قبل الحفظ');
+        return;
+      }
+
+      const heroBadgeEl = document.getElementById('setting-hero-badge');
+      const heroBadge = heroBadgeEl ? heroBadgeEl.value.trim().slice(0, 100) : (currentSettings?.heroBadge ?? DEFAULT_HERO_BADGE);
+
+      const saved = await persistStoreSettings(
+        {
+          ...currentSettings,
+          heroBadge,
+          heroSlides: validSlides
+        },
+        document.getElementById('save-hero-slides-btn'),
+        '💾 حفظ صور السلايدر وتطبيقها فوراً ✓',
+        'تم حفظ صور السلايدر وتطبيقها على أول الصفحة بنجاح ✓'
+      );
+
+      if (saved) {
+        heroSlidesState = (saved.heroSlides || validSlides).map(s => ({
+          image: String(s.image || ''),
+          label: String(s.label || '')
+        }));
+        renderAdminHeroSlides();
+      }
     }
 
     async function saveStoreSettings() {
-      const btn = document.getElementById('save-settings-btn');
-      if (btn) { btn.disabled = true; btn.textContent = 'جاري الحفظ...'; }
-
       const payload = {
         ...currentSettings,
         paymentSettings: {
@@ -1503,22 +1805,12 @@
         announcement: document.getElementById('setting-announcement').value.trim()
       };
 
-      try {
-        const res = await fetch('/api/settings', {
-          method: 'PUT',
-          headers: authHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify(payload)
-        });
-        if (res.status === 401) return logoutAdmin();
-        const json = await res.json();
-        if (!res.ok || !json.success) throw new Error(json.error || 'فشل حفظ الإعدادات');
-        currentSettings = json.data;
-        showToast('تم حفظ بيانات الدفع ومصاريف الشحن في قاعدة البيانات بنجاح ✓');
-      } catch (e) {
-        showToast(e.message || 'حدث خطأ أثناء حفظ الإعدادات');
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'حفظ الإعدادات وتطبيقها فوراً بالموقع ✓'; }
-      }
+      await persistStoreSettings(
+        payload,
+        document.getElementById('save-settings-btn'),
+        'حفظ الإعدادات وتطبيقها فوراً بالموقع ✓',
+        'تم حفظ بيانات الدفع ومصاريف الشحن بنجاح ✓'
+      );
     }
 
     function renderTelegramStatus(s) {
@@ -1997,6 +2289,53 @@
       const file = fileInput.files[0];
       if (!file) return;
 
+      optimizeAndUploadImage(file, {
+        type: 'product',
+        onPreview: (dataUrl) => {
+          const preview = document.getElementById(`slot-preview-${slotIndex}`);
+          if (preview) preview.src = dataUrl;
+        },
+        onSuccess: (url) => {
+          const input = document.getElementById(`gallery-slot-${slotIndex}`);
+          const preview = document.getElementById(`slot-preview-${slotIndex}`);
+          if (input) input.value = url;
+          if (preview) preview.src = resolveAdminAssetUrl(url);
+          currentGalleryImages[slotIndex] = url;
+          showToast(`تم رفع الصورة رقم ${slotIndex + 1} على السيرفر ✓`);
+        },
+        onError: () => {
+          showToast('تعذر رفع الصورة للسيرفر');
+        }
+      });
+    }
+
+    function handleHeroSlideUpload(fileInput, slideIndex) {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+
+      optimizeAndUploadImage(file, {
+        type: 'product',
+        onPreview: (dataUrl) => {
+          const preview = document.getElementById(`hero-slide-thumb-${slideIndex}`);
+          if (preview) preview.src = dataUrl;
+        },
+        onSuccess: (url) => {
+          if (heroSlidesState[slideIndex]) {
+            heroSlidesState[slideIndex].image = url;
+          }
+          const input = document.getElementById(`hero-slide-img-${slideIndex}`);
+          const preview = document.getElementById(`hero-slide-thumb-${slideIndex}`);
+          if (input) input.value = url;
+          if (preview) preview.src = resolveAdminAssetUrl(url);
+          showToast(`تم رفع صورة السلايدر #${slideIndex + 1} ✓ — اضغط "حفظ صور السلايدر" لتثبيتها`);
+        },
+        onError: () => {
+          showToast('تعذر رفع صورة السلايدر');
+        }
+      });
+    }
+
+    function optimizeAndUploadImage(file, { type = 'product', onPreview, onSuccess, onError } = {}) {
       const reader = new FileReader();
       reader.onload = function(e) {
         const rawData = e.target.result;
@@ -2022,30 +2361,26 @@
           ctx.drawImage(img, 0, 0, width, height);
           const optimizedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
 
-          const input = document.getElementById(`gallery-slot-${slotIndex}`);
-          const preview = document.getElementById(`slot-preview-${slotIndex}`);
-          if (preview) preview.src = optimizedDataUrl;
+          if (typeof onPreview === 'function') onPreview(optimizedDataUrl);
 
           try {
             const r = await fetch('/api/upload', {
               method: 'POST',
               headers: authHeaders({ 'Content-Type': 'application/json' }),
               body: JSON.stringify({
-                type: 'product',
+                type,
                 filename: file.name.replace(/\.[^/.]+$/, "") + ".jpg",
                 image: optimizedDataUrl
               })
             });
+            if (r.status === 401) return logoutAdmin();
             const json = await r.json();
             if (r.ok && json && json.success && json.url) {
-              if (input) input.value = json.url;
-              if (preview) preview.src = json.url;
-              currentGalleryImages[slotIndex] = json.url;
-              showToast(`تم رفع الصورة رقم ${slotIndex + 1} على السيرفر ✓`);
+              if (typeof onSuccess === 'function') onSuccess(json.url);
               return;
             }
           } catch (err) {}
-          showToast('تعذر رفع الصورة للسيرفر');
+          if (typeof onError === 'function') onError();
         };
         img.src = rawData;
       };
