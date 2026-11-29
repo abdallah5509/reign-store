@@ -1,0 +1,17 @@
+{
+  "name": "reign-store",
+  "version": "2.0.0",
+  "description": "REIGN Luxury Sportswear - Full-Stack Storefront & Admin Dashboard with MongoDB",
+  "main": "server.js",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "mongodb": "^6.5.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

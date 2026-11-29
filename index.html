@@ -5,15 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>REIGN | Premium Sportswear — Rule Your Comfort</title>
   <link rel="icon" type="image/jpeg" href="assets/img/logo.jpg">
-  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/style.css?v=6.1">
 </head>
 <body>
 
-  <!-- Top Announcement Bar -->
-  <div class="top-ticker">
-    <div class="top-ticker-content">
-      <span class="top-ticker-badge">توصيل لجميع المحافظات 🇪🇬</span>
-      <span>معاينة وقياس البنطلون عند الاستلام قبل الدفع لضمان راحتك ورضاك التام</span>
+  <!-- Top Message Notification Bar ("ماسدج فوق بتعرفني") -->
+  <div class="top-notification-bar" id="top-notification-bar" onclick="openTrackModal()" title="اضغط لتتبع حالة طلبك">
+    <div class="top-notification-content">
+      <div class="notification-pill-badge">
+        <span class="pulsing-live-dot"></span>
+        <span>REIGN</span>
+      </div>
+      <div class="notification-main-text">
+        <span id="top-announcement-text">شحن سريع لجميع محافظات مصر · معاينة وقياس قبل الاستلام 👑</span>
+      </div>
+      <div class="notification-cta-pill">
+        <span>📦 تتبع طلبك</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+      </div>
     </div>
   </div>
 
@@ -39,6 +48,12 @@
             <rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/>
           </svg>
         </a>
+
+        <button type="button" class="nav-btn-icon" onclick="openTrackModal()" title="تتبع طلبك" aria-label="تتبع الطلب">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
+          </svg>
+        </button>
       </div>
 
       <!-- Center Brand Name (Centered like kuduhouse) -->
@@ -68,12 +83,50 @@
   <section class="hero-section hero-section-minimal" id="hero">
     <div class="hero-minimal-container">
       
-      <!-- 1. The Main Image at the Top -->
+      <!-- 1. The Main Hero Slider at the Top -->
       <div class="hero-visual-top">
         <div class="hero-card hero-card-chic">
-          <div class="hero-card-img-wrap">
-            <img src="assets/img/products/reign_hangers.jpg" alt="REIGN Wide-Leg Pants Collection" class="hero-card-img" id="hero-main-img">
+          <div class="hero-slider" id="hero-slider">
+            <div class="hero-slides-track" id="hero-slides-track">
+              
+              <!-- Slide 1: Heather Grey -->
+              <div class="hero-slide active" data-index="0" onclick="document.getElementById('catalog').scrollIntoView({behavior:'smooth'})" title="عرض تفاصيل Heather Grey">
+                <img src="assets/img/hero/hero_slide_grey.jpg" alt="REIGN Wide-Leg Pants — Heather Grey" class="hero-slide-img" loading="eager">
+                <div class="hero-slide-badge-color">HEATHER GREY · رمادي فاتح</div>
+              </div>
+
+              <!-- Slide 2: Charcoal Slate -->
+              <div class="hero-slide" data-index="1" onclick="document.getElementById('catalog').scrollIntoView({behavior:'smooth'})" title="عرض تفاصيل Charcoal Slate">
+                <img src="assets/img/hero/hero_slide_charcoal.jpg" alt="REIGN Wide-Leg Pants — Charcoal Slate" class="hero-slide-img" loading="lazy">
+                <div class="hero-slide-badge-color">CHARCOAL SLATE · رمادي غامق</div>
+              </div>
+
+              <!-- Slide 3: Onyx Black -->
+              <div class="hero-slide" data-index="2" onclick="document.getElementById('catalog').scrollIntoView({behavior:'smooth'})" title="عرض تفاصيل Onyx Black">
+                <img src="assets/img/hero/hero_slide_black.jpg" alt="REIGN Wide-Leg Pants — Onyx Black" class="hero-slide-img" loading="lazy">
+                <div class="hero-slide-badge-color">ONYX BLACK · أسود ملكي</div>
+              </div>
+
+            </div>
+
+            <!-- Top Badge -->
             <div class="hero-card-badge">THE SIGNATURE DROP · 3 COLORWAYS</div>
+
+            <!-- Slider Arrows -->
+            <button type="button" class="hero-slider-arrow hero-prev" id="hero-prev" aria-label="الصورة السابقة">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <button type="button" class="hero-slider-arrow hero-next" id="hero-next" aria-label="الصورة التالية">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+
+            <!-- Pagination Dots -->
+            <div class="hero-slider-dots" id="hero-dots">
+              <button type="button" class="hero-dot active" data-index="0" aria-label="Heather Grey"></button>
+              <button type="button" class="hero-dot" data-index="1" aria-label="Charcoal Slate"></button>
+              <button type="button" class="hero-dot" data-index="2" aria-label="Onyx Black"></button>
+            </div>
+
           </div>
         </div>
       </div>
@@ -132,6 +185,36 @@
     </div>
   </section>
 
+  <!-- Editorial Word-by-Word Scroll-Revealed Tagline Section -->
+  <section class="tagline-reveal-section" id="reign-manifesto" aria-label="فلسفة REIGN">
+    <div class="tagline-reveal-inner">
+      <div class="tagline-kicker">THE REIGN STANDARD · PHILOSOPHY</div>
+      <h2 class="tagline-reveal-text" id="tagline-reveal-text">
+        <span class="reveal-word">صُمّم</span>
+        <span class="reveal-word">ليجمع</span>
+        <span class="reveal-word">بين</span>
+        <span class="reveal-word">هيبة</span>
+        <span class="reveal-word">القصة</span>
+        <span class="reveal-word">الواسعة</span>
+        <br>
+        <span class="reveal-word">وثبات</span>
+        <span class="reveal-word">القطن</span>
+        <span class="reveal-word">المصري</span>
+        <span class="reveal-word">الثقيل</span>
+        <span class="reveal-word">في</span>
+        <span class="reveal-word">كل</span>
+        <span class="reveal-word">خطوة،</span>
+        <br>
+        <span class="reveal-word">راحة</span>
+        <span class="reveal-word">تفرض</span>
+        <span class="reveal-word">حضورك</span>
+        <span class="reveal-word">دون</span>
+        <span class="reveal-word">تكلّف.</span>
+      </h2>
+      <p class="tagline-reveal-sub">قطن ميلتون فاخر · مقاسات مريحة · معاينة قبل الاستلام</p>
+    </div>
+  </section>
+
   <!-- Products Catalog -->
   <section class="catalog-section" id="catalog">
     <div class="section-head">
@@ -174,40 +257,42 @@
   <div class="modal-overlay" id="sizeguide-modal">
     <div class="modal-content">
       <button class="modal-close" id="sizeguide-close" title="إغلاق">&times;</button>
-      <h3 style="font-size: 1.4rem; font-weight: 800; margin-bottom: 6px;">دليل مقاسات بناطيل REIGN 📏</h3>
-      <p style="font-size: 0.88rem; color: #a1a1aa; margin-bottom: 20px;">
+      <h3 style="font-size: 1.3rem; font-weight: 800; margin-bottom: 6px; padding-left: 46px; color: var(--text-primary);">دليل مقاسات بناطيل REIGN 📏</h3>
+      <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 18px;">
         بناطيلنا تأتي بقصة وايد ليج فضفاضة (Relaxed / Baggy Fit). إذا كنت تفضل مظهراً مضبوطاً خذ مقاسك المعتاد، وإذا كنت تفضل لوك واسع جداً خذ مقاس أكبر.
       </p>
 
-      <table class="size-table">
-        <thead>
-          <tr>
-            <th>المقاس الموحد</th>
-            <th>الوزن المقترح</th>
-            <th>الطول المقترح</th>
-            <th>محيط الخصر</th>
-            <th>نوع القصة (Fit)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong style="font-size: 1.05rem; color: #fff;">M, L</strong></td>
-            <td>60 - 80 كجم</td>
-            <td>168 - 180 سم</td>
-            <td>30 - 34 بوصة</td>
-            <td>وايد ليج مريح ومضبوط للأوزان المتوسطة</td>
-          </tr>
-          <tr>
-            <td><strong style="font-size: 1.05rem; color: #fff;">XL, XXL</strong></td>
-            <td>80 - 110 كجم</td>
-            <td>180 - 195 سم</td>
-            <td>35 - 42 بوصة</td>
-            <td>أوفرسايز واسع جداً أو للأوزان والأطوال الكبيرة</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="size-table-wrap">
+        <table class="size-table">
+          <thead>
+            <tr>
+              <th>المقاس الموحد</th>
+              <th>الوزن المقترح</th>
+              <th>الطول المقترح</th>
+              <th>محيط الخصر</th>
+              <th>نوع القصة (Fit)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong style="font-size: 1.05rem; color: var(--text-primary);">M, L</strong></td>
+              <td>60 - 80 كجم</td>
+              <td>168 - 180 سم</td>
+              <td>30 - 34 بوصة</td>
+              <td>وايد ليج مريح ومضبوط للأوزان المتوسطة</td>
+            </tr>
+            <tr>
+              <td><strong style="font-size: 1.05rem; color: var(--text-primary);">XL, XXL</strong></td>
+              <td>80 - 110 كجم</td>
+              <td>180 - 195 سم</td>
+              <td>35 - 42 بوصة</td>
+              <td>أوفرسايز واسع جداً أو للأوزان والأطوال الكبيرة</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-      <div style="margin-top: 24px; padding: 14px; background: rgba(255,255,255,0.05); border-radius: 8px; font-size: 0.82rem; color: #d4d4d8;">
+      <div style="margin-top: 20px; padding: 14px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; font-size: 0.82rem; color: var(--text-secondary);">
         💡 <strong>نصيحة:</strong> المندوب يتيح لك فتح الشحنة وقياس البنطلون مباشرة قبل الدفع للتأكد من المقاس بنسبة 100%.
       </div>
     </div>
@@ -226,35 +311,256 @@
   <!-- Cart Drawer -->
   <div class="cart-drawer-overlay" id="cart-drawer-overlay">
     <div class="cart-drawer">
-      <div class="cart-header">
-        <h3 class="cart-title">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
-          سلة المشتريات (<span class="cart-count">0</span>)
-        </h3>
-        <button class="modal-close" id="cart-close-btn" style="position: static;">&times;</button>
-      </div>
-
-      <div class="cart-items-list" id="cart-items-list">
-        <!-- Rendered by app.js -->
-      </div>
-
-      <div class="cart-footer">
-        <div class="cart-total-row" style="margin-bottom: 14px;">
-          <span>إجمالي الطلب:</span>
-          <span id="cart-total">0 ج.م</span>
+      <div class="cart-drawer-inner">
+        <div class="cart-header">
+          <h3 class="cart-title">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+            سلة المشتريات (<span class="cart-count">0</span>)
+          </h3>
+          <button class="modal-close" id="cart-close-btn" style="position: static;">&times;</button>
         </div>
 
-        <button type="button" class="btn-checkout-whatsapp" onclick="checkoutViaWhatsApp()">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.41a8.214 8.214 0 0 1 2.41 5.83c0 4.54-3.7 8.24-8.24 8.24-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.196 8.196 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24m4.52 11.64c-.25-.13-1.47-.72-1.7-.81-.23-.08-.39-.13-.56.13-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.13-1.06-.39-2.02-1.25-.75-.67-1.26-1.5-1.41-1.75-.14-.25-.02-.39.11-.51.11-.11.25-.29.37-.44.13-.14.17-.25.25-.42.08-.17.04-.31-.02-.44-.06-.13-.56-1.34-.76-1.84-.2-.49-.4-.42-.56-.43h-.48c-.17 0-.44.06-.67.31-.23.25-.88.86-.88 2.1 0 1.24.9 2.44 1.03 2.61.13.17 1.77 2.7 4.29 3.79.6.26 1.07.41 1.43.53.6.19 1.15.16 1.58.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.15-1.18-.06-.11-.22-.17-.47-.3z"/>
-          </svg>
-          إتمام الطلب عبر واتساب
-        </button>
+        <div class="cart-items-list" id="cart-items-list">
+          <!-- Rendered by app.js -->
+        </div>
 
-        <p style="text-align: center; font-size: 0.76rem; color: #71717a; margin-top: 10px;">
-          🚚 الدفع عند الاستلام مع إمكانية المعاينة قبل الدفع
-        </p>
+        <div class="cart-footer">
+          <div style="display:flex; justify-content:space-between; font-size:0.86rem; color:var(--text-secondary); margin-bottom:6px;">
+            <span>الشحن والتوصيل:</span>
+            <span>يُحسب حسب المحافظة عند التأكيد</span>
+          </div>
+          <div class="cart-total-row" style="margin-bottom: 14px;">
+            <span>إجمالي المنتجات:</span>
+            <span id="cart-total">0 ج.م</span>
+          </div>
+
+          <button type="button" class="btn-checkout-primary" id="cart-checkout-btn" onclick="openCheckoutModal()">
+            إتمام الطلب الآن (الدفع والشحن) ←
+          </button>
+
+          <p style="text-align: center; font-size: 0.76rem; color: #71717a; margin-top: 10px;">
+            🚚 متاح الدفع عند الاستلام أو التحويل عبر فودافون كاش / إنستا باي
+          </p>
+        </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Checkout Modal -->
+  <div class="reign-modal-overlay" id="checkout-modal">
+    <div class="checkout-modal-box">
+      <div class="co-modal-header">
+        <h2>إتمام الطلب — الشحن والدفع 👑</h2>
+        <button type="button" class="co-close-btn" onclick="closeCheckoutModal()" title="إغلاق">&times;</button>
+      </div>
+
+      <div class="co-summary-card">
+        <div class="co-summary-items" id="co-summary-items"></div>
+        <div class="co-summary-divider"></div>
+        <div class="co-summary-row">
+          <span>مجموع المنتجات:</span>
+          <strong id="co-subtotal">0 ج.م</strong>
+        </div>
+        <div class="co-summary-row">
+          <span>مصاريف الشحن (<span id="co-zone-label">القاهرة والجيزة</span>):</span>
+          <strong id="co-shipping">0 ج.م</strong>
+        </div>
+        <div class="co-summary-row grand">
+          <span>الإجمالي الكلي للأوردر:</span>
+          <strong id="co-total">0 ج.م</strong>
+        </div>
+      </div>
+
+      <form id="checkout-form" onsubmit="submitReignOrder(event)">
+        <div class="co-section-title">📍 1. بيانات العميل وعنوان التوصيل</div>
+        <div class="co-form-grid">
+          <div class="co-field">
+            <label for="co-name">الاسم بالكامل *</label>
+            <input type="text" id="co-name" required placeholder="مثال: أحمد محمد">
+          </div>
+          <div class="co-field">
+            <label for="co-phone">رقم الموبايل الأساسي *</label>
+            <input type="tel" id="co-phone" required placeholder="01012345678" inputmode="numeric">
+          </div>
+          <div class="co-field">
+            <label for="co-phone2">رقم موبايل إضافي (اختياري)</label>
+            <input type="tel" id="co-phone2" placeholder="011xxxxxxxx" inputmode="numeric">
+          </div>
+          <div class="co-field">
+            <label for="co-gov">المحافظة / منطقة الشحن *</label>
+            <select id="co-gov" required onchange="onGovernorateChange()">
+              <option value="" disabled>اختر المحافظة...</option>
+              <optgroup label="القاهرة والجيزة">
+                <option value="القاهرة" data-zone="cairo_giza">القاهرة</option>
+                <option value="الجيزة" data-zone="cairo_giza">الجيزة</option>
+              </optgroup>
+              <optgroup label="الإسكندرية والدلتا ومدن القناة">
+                <option value="الإسكندرية" data-zone="alex_delta">الإسكندرية</option>
+                <option value="القليوبية" data-zone="alex_delta">القليوبية</option>
+                <option value="الدقهلية" data-zone="alex_delta">الدقهلية</option>
+                <option value="الغربية" data-zone="alex_delta">الغربية</option>
+                <option value="المنوفية" data-zone="alex_delta">المنوفية</option>
+                <option value="البحيرة" data-zone="alex_delta">البحيرة</option>
+                <option value="كفر الشيخ" data-zone="alex_delta">كفر الشيخ</option>
+                <option value="دمياط" data-zone="alex_delta">دمياط</option>
+                <option value="بورسعيد" data-zone="alex_delta">بورسعيد</option>
+                <option value="الإسماعيلية" data-zone="alex_delta">الإسماعيلية</option>
+                <option value="السويس" data-zone="alex_delta">السويس</option>
+              </optgroup>
+              <optgroup label="الشرقية">
+                <option value="الشرقية" data-zone="sharqia">الشرقية</option>
+              </optgroup>
+              <optgroup label="الصعيد والبحر الأحمر وسيناء">
+                <option value="الفيوم" data-zone="upper_egypt">الفيوم</option>
+                <option value="بني سويف" data-zone="upper_egypt">بني سويف</option>
+                <option value="المنيا" data-zone="upper_egypt">المنيا</option>
+                <option value="أسيوط" data-zone="upper_egypt">أسيوط</option>
+                <option value="سوهاج" data-zone="upper_egypt">سوهاج</option>
+                <option value="قنا" data-zone="upper_egypt">قنا</option>
+                <option value="الأقصر" data-zone="upper_egypt">الأقصر</option>
+                <option value="أسوان" data-zone="upper_egypt">أسوان</option>
+                <option value="البحر الأحمر" data-zone="upper_egypt">البحر الأحمر</option>
+                <option value="مطروح" data-zone="upper_egypt">مطروح</option>
+                <option value="الوادي الجديد" data-zone="upper_egypt">الوادي الجديد</option>
+                <option value="شمال سيناء" data-zone="upper_egypt">شمال سيناء</option>
+                <option value="جنوب سيناء" data-zone="upper_egypt">جنوب سيناء</option>
+              </optgroup>
+            </select>
+            <div class="co-shipping-pill" id="co-shipping-pill">🚚 شحن المنطقة: 60 ج.م</div>
+          </div>
+          <div class="co-field">
+            <label for="co-city">المنطقة / الحي / المركز</label>
+            <input type="text" id="co-city" placeholder="مثال: مدينة نصر / المعادي / سموحة">
+          </div>
+          <div class="co-field full">
+            <label for="co-address">العنوان بالتفصيل *</label>
+            <input type="text" id="co-address" required placeholder="اسم الشارع، رقم العقار، الدور، الشقة، وأقرب علامة مميزة">
+          </div>
+          <div class="co-field full">
+            <label for="co-notes">ملاحظات للمندوب (اختياري)</label>
+            <input type="text" id="co-notes" placeholder="مثال: التواصل قبل الوصول بساعة">
+          </div>
+        </div>
+
+        <div class="co-section-title">💳 2. اختر طريقة الدفع</div>
+        <div class="co-pay-options">
+          <label class="co-pay-card selected" id="pay-card-cod" onclick="selectPaymentMode('cod')">
+            <input type="radio" name="co-pay-mode" value="cod" checked>
+            <span class="co-pay-card-title">💵 الدفع عند الاستلام</span>
+            <span class="co-pay-card-sub">ادفع إجمالي الطلب عند استلام المندوب مع المعاينة والقياس</span>
+          </label>
+          <label class="co-pay-card" id="pay-card-transfer" onclick="selectPaymentMode('transfer')">
+            <input type="radio" name="co-pay-mode" value="transfer">
+            <span class="co-pay-card-title">📲 دفع مسبق (إنستا باي / فودافون كاش)</span>
+            <span class="co-pay-card-sub">اختر دفع مصاريف الشحن فقط أو دفع الأوردر كامل وإرفاق صورة التحويل</span>
+          </label>
+        </div>
+
+        <div class="co-transfer-panel" id="co-transfer-panel">
+          <div style="font-weight:800; font-size:0.9rem; margin-bottom:8px;">اختر ماذا تريد دفعه الآن:</div>
+          <div class="co-scope-grid">
+            <label class="co-scope-card selected" id="scope-card-shipping" onclick="selectPaymentScope('shipping_only')">
+              <input type="radio" name="co-pay-scope" value="shipping_only" checked>
+              <div style="font-weight:800; font-size:0.88rem;">🚚 دفع مصاريف الشحن فقط</div>
+              <span class="co-scope-amount" id="scope-shipping-amt">التحويل الآن: 60 ج.م</span>
+              <span class="co-scope-rem" id="scope-shipping-rem">متبقي عند الاستلام: 0 ج.م</span>
+            </label>
+            <label class="co-scope-card" id="scope-card-full" onclick="selectPaymentScope('full_order')">
+              <input type="radio" name="co-pay-scope" value="full_order">
+              <div style="font-weight:800; font-size:0.88rem;">✅ دفع حساب الأوردر كامل</div>
+              <span class="co-scope-amount" id="scope-full-amt">التحويل الآن: 0 ج.م</span>
+              <span class="co-scope-rem">متبقي عند الاستلام: 0 ج.م</span>
+            </label>
+          </div>
+
+          <div style="font-weight:800; font-size:0.9rem; margin-bottom:6px;">اختر وسيلة التحويل وانسخ البيانات:</div>
+          <div class="co-accounts-grid">
+            <div class="co-account-box selected" id="channel-box-voda" onclick="selectTransferChannel('vodafone_cash')">
+              <div class="co-account-label">
+                <span>📱 محفظة فودافون كاش</span>
+                <span id="channel-badge-voda" style="color:#22c55e;">✓ محدد</span>
+              </div>
+              <div class="co-account-val" id="co-display-voda">01000000000</div>
+              <button type="button" class="co-copy-btn" onclick="event.stopPropagation(); copyCheckoutAccount('voda')">نسخ الرقم</button>
+            </div>
+            <div class="co-account-box" id="channel-box-insta" onclick="selectTransferChannel('instapay')">
+              <div class="co-account-label">
+                <span>⚡ حساب إنستا باي (InstaPay)</span>
+                <span id="channel-badge-insta" style="color:#22c55e; display:none;">✓ محدد</span>
+              </div>
+              <div class="co-account-val" id="co-display-insta">reign.store@instapay</div>
+              <button type="button" class="co-copy-btn" onclick="event.stopPropagation(); copyCheckoutAccount('insta')">نسخ الحساب</button>
+            </div>
+          </div>
+
+          <div class="co-field" style="margin-bottom:10px;">
+            <label for="co-sender">رقم المحفظة أو حساب InstaPay المحوّل منه (اختياري للتسريع)</label>
+            <input type="text" id="co-sender" placeholder="مثال: 010xxxxxxx أو username@instapay">
+          </div>
+
+          <div style="font-weight:800; font-size:0.88rem; margin-bottom:4px;">
+            📸 ارفع صورة إيصال التحويل (<span id="co-transfer-required-amount" style="color:#eab308;">0 ج.م</span>) *
+          </div>
+          <label class="co-receipt-drop" for="co-receipt-input">
+            <input type="file" id="co-receipt-input" accept="image/*" style="display:none;" onchange="handleReceiptFileChange(event)">
+            <div id="co-receipt-placeholder">
+              <div style="font-size:1.5rem; margin-bottom:4px;">📤</div>
+              <div style="font-weight:700; font-size:0.9rem;">اضغط هنا لاختيار صورة التحويل (Screenshot)</div>
+              <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:2px;">PNG / JPG — يتم رفعها وتأكيدها مع طلبك</div>
+            </div>
+            <div class="co-receipt-preview" id="co-receipt-preview">
+              <img id="co-receipt-preview-img" src="" alt="معاينة إيصال التحويل">
+              <span style="font-size:0.8rem; color:#22c55e; font-weight:700;">✓ تم تجهيز صورة التحويل — اضغط لتغييرها</span>
+            </div>
+          </label>
+        </div>
+
+        <div class="co-due-bar">
+          <span>المطلوب دفعه الآن: <strong id="co-due-now" style="color:#22c55e;">0 ج.م</strong></span>
+          <span>المتبقي عند الاستلام: <strong id="co-due-cod">0 ج.م</strong></span>
+        </div>
+
+        <div class="co-error-msg" id="co-error-msg"></div>
+
+        <button type="submit" class="co-submit-btn" id="co-submit-btn">
+          تأكيد وإرسال الطلب الآن 👑
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Order Confirmation Modal -->
+  <div class="reign-modal-overlay" id="order-confirm-modal">
+    <div class="confirm-modal-box" style="text-align:center;">
+      <button type="button" class="co-close-btn" style="position:absolute; top:16px; left:16px;" onclick="closeOrderConfirmModal()">&times;</button>
+      <div style="font-size:3rem; margin-bottom:8px;">🎉</div>
+      <h2 style="margin:0 0 6px;">تم تسجيل طلبك بنجاح!</h2>
+      <p style="color:var(--text-secondary); font-size:0.9rem; margin:0 0 16px;">شكراً لطلبك من REIGN — وصلنا طلبك على النظام وجاري التجهيز.</p>
+      <div style="background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.35); border-radius:14px; padding:14px; margin-bottom:16px;">
+        <div style="font-size:0.82rem; color:var(--text-secondary);">رقم طلبك للمتابعة:</div>
+        <div id="confirm-order-id" style="font-size:1.5rem; font-weight:900; font-family:monospace; margin:4px 0;">#REIGN-0000</div>
+        <button type="button" class="co-copy-btn" onclick="copyConfirmOrderId()">نسخ رقم الطلب</button>
+      </div>
+      <div id="confirm-order-details" style="text-align:right; font-size:0.88rem; line-height:1.7; background:var(--bg-secondary, rgba(255,255,255,0.03)); border-radius:12px; padding:12px 14px; margin-bottom:18px;"></div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="button" class="btn-checkout-primary" style="flex:1;" onclick="closeOrderConfirmModal(); openTrackModal();">تتبع طلبك 📦</button>
+        <button type="button" class="co-copy-btn" style="flex:1; padding:12px;" onclick="closeOrderConfirmModal()">متابعة التسوق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Track Order Modal -->
+  <div class="reign-modal-overlay" id="track-modal">
+    <div class="track-modal-box">
+      <div class="co-modal-header">
+        <h2>📦 تتبع حالة طلبك</h2>
+        <button type="button" class="co-close-btn" onclick="closeTrackModal()">&times;</button>
+      </div>
+      <form onsubmit="submitTrackOrder(event)" style="display:flex; gap:8px; margin-bottom:14px;">
+        <input type="text" id="track-order-input" placeholder="أدخل رقم الطلب مثال: REIGN-1234" required style="flex:1; min-width:0; padding:11px 13px; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary); font-family:monospace;">
+        <button type="submit" class="btn-checkout-primary" style="width:auto; flex-shrink:0; padding:10px 20px;">بحث</button>
+      </form>
+      <div id="track-result-box" style="font-size:0.9rem; line-height:1.7;"></div>
     </div>
   </div>
 
@@ -267,7 +573,7 @@
           <p class="footer-desc">
             براند مصري فاخر متخصص في صناعة ملابس الستريت وير والملابس الرياضية (Premium Sportswear). صُممت لراحتك وحضورك المميز.
           </p>
-          <a href="https://www.instagram.com/reign.pants" target="_blank" style="display: inline-flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; font-size: 0.88rem;">
+          <a href="https://www.instagram.com/reign.pants" target="_blank" style="display: inline-flex; align-items: center; gap: 8px; color: var(--text-primary); text-decoration: none; font-size: 0.88rem; font-weight: 600;">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
             @reign.pants على إنستغرام
           </a>
@@ -294,13 +600,18 @@
         </div>
 
         <div>
-          <h4 class="footer-heading">تواصل معنا</h4>
-          <p style="font-size: 0.88rem; color: #a1a1aa; margin-bottom: 12px; line-height: 1.6;">
-            طلبك واستفسارك يسعدنا دائماً. فريقنا متاح للرد على أي سؤال بخصوص المقاسات أو الشحن.
+          <h4 class="footer-heading">تتبع الطلبات والمتجر</h4>
+          <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.6;">
+            اطلب أونلاين وتابع حالة شحنتك مباشرة برقم الطلب أو تصفح صفحتنا على إنستغرام.
           </p>
-          <a href="https://wa.me/201277141615" target="_blank" class="btn-primary" style="padding: 10px 20px; font-size: 0.88rem; display: inline-flex;">
-            تحدث مع خدمة العملاء
-          </a>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="button" onclick="openTrackModal()" class="btn-primary" style="padding: 10px 18px; font-size: 0.88rem; display: inline-flex; cursor:pointer;">
+              📦 تتبع طلبك
+            </button>
+            <a href="https://www.instagram.com/reign.pants" target="_blank" class="btn-primary" style="padding: 10px 18px; font-size: 0.88rem; display: inline-flex;">
+              إنستغرام REIGN
+            </a>
+          </div>
         </div>
       </div>
 
@@ -311,6 +622,27 @@
     </div>
   </footer>
 
-  <script src="assets/js/app.js"></script>
+  <!-- REIGN Interactive Pixel Fit Buddy -->
+  <div class="reign-fit-buddy" id="reign-fit-buddy" aria-label="رفيق REIGN الرياضي">
+    <div class="buddy-bubble" id="reign-buddy-bubble" role="status" aria-live="polite">
+      <button type="button" class="buddy-dismiss-btn" id="buddy-dismiss-btn" title="إخفاء" aria-label="إخفاء المساعد">×</button>
+      <div class="buddy-bubble-tag">REIGN FIT BOT</div>
+      <div class="buddy-bubble-text" id="buddy-bubble-text">أهلاً بيك في REIGN! جرب الوايد ليج وحس بالفرق 👑</div>
+    </div>
+
+    <button type="button" class="buddy-sprite-btn" id="buddy-sprite-btn" title="اضغط لتبديل التمرين" aria-label="رفيق REIGN الرياضي">
+      <div id="buddy-sprite-mount" class="buddy-sprite-mount" aria-hidden="true"></div>
+      <span class="buddy-pose-label" id="buddy-pose-label">REIGN FIT</span>
+    </button>
+  </div>
+
+  <button type="button" class="buddy-restore-pill" id="reign-buddy-restore" title="إظهار رفيق REIGN" aria-label="إظهار رفيق REIGN">
+    <span>👾</span> REIGN Fit
+  </button>
+
+  <svg id="reign-liquid-glass-svg" width="0" height="0" style="position:fixed;left:-9999px;top:0;pointer-events:none;" aria-hidden="true">
+    <defs id="reign-liquid-glass-defs"></defs>
+  </svg>
+  <script src="assets/js/app.js?v=6.1"></script>
 </body>
 </html>

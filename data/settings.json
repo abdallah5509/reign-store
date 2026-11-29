@@ -1,31 +1,38 @@
 {
-  "brandName": "REIGN",
-  "tagline": "PREMIUM SPORTSWEAR — RULE YOUR COMFORT",
-  "tagline_ar": "ملابس رياضية فاخرة — ارتقِ براحتك وأناقتك",
-  "whatsapp": "01277141615",
+  "storeName": "REIGN",
+  "storeSlogan": "Rule Your Comfort",
   "currency": "ج.م",
-  "adminPin": "1234",
-  "shippingRates": {
-    "cairo_giza": 50,
-    "alex_delta": 60,
-    "upper_egypt": 75
+  "paymentSettings": {
+    "instapayId": "reign.store@instapay",
+    "walletNumber": "01000000000"
   },
-  "announcement": "شحن لجميع محافظات مصر 🇪🇬 · إمكانية المعاينة والقياس عند الاستلام قبل الدفع",
-  "instagram": "https://www.instagram.com/reign.pants",
+  "shippingRates": {
+    "cairo_giza": 60,
+    "sharqia": 70,
+    "alex_delta": 70,
+    "upper_egypt": 85
+  },
+  "announcement": "شحن سريع لجميع محافظات مصر · معاينة وقياس قبل الاستلام 👑",
   "sizeGuide": {
-    "M, L": {
-      "waist": "30 - 34 بوصة",
-      "length": "103 سم",
-      "weight": "60 - 80 كجم",
-      "height": "168 - 180 سم",
-      "fit": "قصة وايد ليج مظبوطة ومريحة للأوزان والأطوال المتوسطة"
+    "M": {
+      "weight": "55 - 70 كجم",
+      "height": "165 - 175 سم",
+      "waist": "30 - 32"
     },
-    "XL, XXL": {
-      "waist": "35 - 42 بوصة",
-      "length": "107 سم",
-      "weight": "80 - 110 كجم",
-      "height": "180 - 195 سم",
-      "fit": "قصة أوفرسايز فضفاضة أو للأوزان والأطوال الكبيرة"
+    "L": {
+      "weight": "70 - 85 كجم",
+      "height": "173 - 183 سم",
+      "waist": "33 - 35"
+    },
+    "XL": {
+      "weight": "85 - 100 كجم",
+      "height": "178 - 188 سم",
+      "waist": "36 - 38"
+    },
+    "XXL": {
+      "weight": "100 - 115 كجم",
+      "height": "182 - 195 سم",
+      "waist": "39 - 42"
     }
   }
 }

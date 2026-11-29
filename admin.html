@@ -84,9 +84,9 @@
       color: #fff;
       padding: 14px;
       border-radius: var(--radius-sm);
-      font-size: 1.4rem;
+      font-size: 1.15rem;
       text-align: center;
-      letter-spacing: 6px;
+      letter-spacing: 3px;
       margin: 18px 0;
       outline: none;
       transition: border-color 0.2s;
@@ -585,11 +585,11 @@
       <img src="assets/img/logo.jpg" alt="REIGN" class="pin-logo">
       <h2 style="font-size: 1.45rem; font-weight: 800; margin-bottom: 6px;">لوحة تحكم متجر REIGN</h2>
       <p style="font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 20px;">
-        أدخل رمز المرور السري للدخول إلى الإدارة (الرمز الافتراضي: <strong>1234</strong>)
+        أدخل رمز المرور السري للدخول إلى الإدارة
       </p>
 
       <form onsubmit="handlePinSubmit(event)">
-        <input type="password" id="admin-pin-input" class="pin-input" placeholder="••••" autofocus maxlength="8">
+        <input type="password" id="admin-pin-input" class="pin-input" autocomplete="current-password" autofocus>
         <button type="submit" class="btn btn-white" style="width: 100%; justify-content: center; padding: 14px;">
           دخول إلى لوحة التحكم
         </button>
@@ -609,7 +609,7 @@
         <img src="assets/img/logo.jpg" alt="REIGN">
         <div>
           <h1 style="font-size: 1.35rem; font-weight: 800;">لوحة تحكم REIGN الرئيسية</h1>
-          <span style="font-size: 0.8rem; color: var(--text-secondary);">إدارة الأسعار، الخصومات، الصور، والزوار</span>
+          <span style="font-size: 0.8rem; color: var(--text-secondary);">إدارة الطلبات، حسابات الدفع، الشحن، المخزون، والمنتجات</span>
         </div>
       </div>
 
@@ -622,35 +622,46 @@
       </div>
     </header>
 
-    <!-- Analytics & Stats Grid -->
+    <!-- Analytics, Revenue & Orders Stats Grid -->
     <section class="stats-grid">
+      <!-- Total Revenue -->
+      <div class="stat-card">
+        <div class="stat-header">
+          <span class="stat-title">إجمالي الإيرادات (Revenue)</span>
+          <div class="stat-icon">💰</div>
+        </div>
+        <div class="stat-number">
+          <span id="stat-revenue">0 ج.م</span>
+        </div>
+        <div class="stat-sub">إجمالي الطلبات غير الملغاة في قاعدة البيانات</div>
+      </div>
+
+      <!-- Total Orders -->
+      <div class="stat-card">
+        <div class="stat-header">
+          <span class="stat-title">إجمالي الطلبات (Orders)</span>
+          <div class="stat-icon">📦</div>
+        </div>
+        <div class="stat-number">
+          <span id="stat-total-orders">0</span>
+          <span class="stat-badge" id="stat-pending-orders">0 قيد المتابعة</span>
+        </div>
+        <div class="stat-sub">طلبات مسجلة لحظياً في المتجر</div>
+      </div>
+
       <!-- Today's Visitors (Daily auto-reset) -->
       <div class="stat-card">
         <div class="stat-header">
-          <span class="stat-title">زوار اليوم (Today's Visitors)</span>
+          <span class="stat-title">زوار اليوم / الإجمالي</span>
           <div class="stat-icon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
           </div>
         </div>
         <div class="stat-number">
           <span id="stat-today-visitors">0</span>
-          <span class="stat-badge">يتجدد يومياً</span>
+          <span class="stat-badge" id="stat-alltime-visitors">0 إجمالي</span>
         </div>
         <div class="stat-sub" id="stat-today-date">تاريخ اليوم: جارِ التحميل...</div>
-      </div>
-
-      <!-- All-Time Visitors -->
-      <div class="stat-card">
-        <div class="stat-header">
-          <span class="stat-title">إجمالي الزوار منذ الإطلاق (All-Time)</span>
-          <div class="stat-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
-          </div>
-        </div>
-        <div class="stat-number">
-          <span id="stat-alltime-visitors">0</span>
-        </div>
-        <div class="stat-sub">مجموع كل الزيارات المسجلة في السيرفر</div>
       </div>
 
       <!-- Active Products -->
@@ -668,6 +679,41 @@
       </div>
     </section>
 
+    <!-- Orders Management Dashboard Section (Like Tipica) -->
+    <section class="section-card" id="admin-orders-section">
+      <div class="section-header" style="flex-wrap:wrap; gap:12px;">
+        <div>
+          <h2 class="section-title">
+            📦 إدارة الطلبات والأوردرات
+          </h2>
+          <p style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 4px;">
+            تظهر هنا كل طلبات العملاء لحظياً مع تفاصيل العنوان، نظام الدفع (عند الاستلام / شحن فقط / أوردر كامل)، وصور إيصالات التحويل.
+          </p>
+        </div>
+        <button type="button" class="btn btn-dark" onclick="loadAdminOrders()" style="font-size:0.84rem;">
+          🔄 تحديث الطلبات
+        </button>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;" id="orders-filter-tabs">
+          <button type="button" class="btn btn-white order-filter-btn active" onclick="setOrderFilter('all', this)">الكل</button>
+          <button type="button" class="btn btn-dark order-filter-btn" onclick="setOrderFilter('confirmed', this)">مؤكد / جديد</button>
+          <button type="button" class="btn btn-dark order-filter-btn" onclick="setOrderFilter('processing', this)">جاري التجهيز</button>
+          <button type="button" class="btn btn-dark order-filter-btn" onclick="setOrderFilter('shipped', this)">تم الشحن</button>
+          <button type="button" class="btn btn-dark order-filter-btn" onclick="setOrderFilter('delivered', this)">تم التسليم</button>
+          <button type="button" class="btn btn-dark order-filter-btn" onclick="setOrderFilter('cancelled', this)">ملغي</button>
+        </div>
+        <div style="flex:1; min-width:220px; max-width:340px;">
+          <input type="text" id="orders-search-input" class="form-control" placeholder="ابحث برقم الطلب (#REIGN) أو الاسم أو الموبايل..." oninput="renderAdminOrders()">
+        </div>
+      </div>
+
+      <div id="admin-orders-list" style="display:flex; flex-direction:column; gap:14px;">
+        <div style="text-align:center; padding:32px; color:var(--text-secondary);">جاري تحميل الطلبات من قاعدة البيانات...</div>
+      </div>
+    </section>
+
     <!-- Products Management Section -->
     <section class="section-card">
       <div class="section-header">
@@ -680,10 +726,20 @@
             عدّل أسعار المنتجات، شغّل أو ألغِ الخصومات، وغيّر الصور الحالية مباشرة بدون الحاجة لحذف المنتج وإعادة إضافته.
           </p>
         </div>
-        <button class="btn btn-white" onclick="openNewProductModal()">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          إضافة منتج جديد
-        </button>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button class="btn btn-dark" style="font-size: 0.82rem; border-color: rgba(255,255,255,0.2);" onclick="resetToOfficialProducts()" title="تحديث واستعادة صور وبيانات الـ 4 صور الأصلية لكل منتج من السيرفر">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            تحديث الصور للأصلية (4 صور)
+          </button>
+          <button class="btn btn-dark" style="font-size: 0.82rem;" onclick="downloadProductsJson()" title="تحميل ملف products.json بالمواصفات والأسعار المحدثة">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            تصدير products.json
+          </button>
+          <button class="btn btn-white" onclick="openNewProductModal()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            إضافة منتج جديد
+          </button>
+        </div>
       </div>
 
       <div class="admin-prods-grid" id="admin-prods-grid">
@@ -691,25 +747,100 @@
       </div>
     </section>
 
-    <!-- Store Settings Section -->
+    <!-- Store Settings Section (InstaPay, Vodafone Cash, Regional Shipping, Announcement) -->
     <section class="section-card">
       <div class="section-header">
         <h2 class="section-title">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-          إعدادات الواتساب واستقبال الطلبات
+          إعدادات حسابات الدفع ومصاريف الشحن
         </h2>
       </div>
 
-      <div class="settings-grid">
-        <div class="form-group full">
-          <label>رقم الواتساب لاستقبال الطلبات:</label>
-          <input type="text" id="setting-whatsapp" class="form-control" placeholder="01277141615" style="max-width: 360px;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:16px; align-items:end;">
+        <div class="form-group">
+          <label for="setting-instapay">⚡ حساب إنستا باي (InstaPay):</label>
+          <input type="text" id="setting-instapay" class="form-control" placeholder="مثال: reign.store@instapay" dir="ltr">
+        </div>
+        <div class="form-group">
+          <label for="setting-vodafone">📱 رقم محفظة فودافون كاش (Vodafone Cash):</label>
+          <input type="text" id="setting-vodafone" class="form-control" placeholder="مثال: 010xxxxxxxx" dir="ltr">
+        </div>
+        <div class="form-group">
+          <label for="setting-ship-cairo">🚚 مصاريف شحن — القاهرة والجيزة (ج.م):</label>
+          <input type="number" id="setting-ship-cairo" class="form-control" min="0" placeholder="60">
+        </div>
+        <div class="form-group">
+          <label for="setting-ship-sharqia">🚚 مصاريف شحن — الشرقية (ج.م):</label>
+          <input type="number" id="setting-ship-sharqia" class="form-control" min="0" placeholder="70">
+        </div>
+        <div class="form-group">
+          <label for="setting-ship-delta">🚚 مصاريف شحن — الإسكندرية والدلتا والقناة (ج.م):</label>
+          <input type="number" id="setting-ship-delta" class="form-control" min="0" placeholder="70">
+        </div>
+        <div class="form-group">
+          <label for="setting-ship-upper">🚚 مصاريف شحن — الصعيد والبحر الأحمر وسيناء (ج.م):</label>
+          <input type="number" id="setting-ship-upper" class="form-control" min="0" placeholder="85">
+        </div>
+        <div class="form-group">
+          <label for="setting-announcement">📢 شريط التنبيه العلوي بالموقع:</label>
+          <input type="text" id="setting-announcement" class="form-control" placeholder="شحن سريع لجميع محافظات مصر...">
         </div>
       </div>
 
       <div style="margin-top: 18px;">
-        <button class="btn btn-white" onclick="saveStoreSettings()">
-          حفظ إعدادات المتجر
+        <button type="button" class="btn btn-white" id="save-settings-btn" onclick="saveStoreSettings()">
+          حفظ الإعدادات وتطبيقها فوراً بالموقع ✓
+        </button>
+      </div>
+    </section>
+
+    <!-- Telegram Admin Bot Configuration Section -->
+    <section class="section-card" id="telegram-bot-section">
+      <div class="section-header" style="flex-wrap:wrap; gap:12px;">
+        <div>
+          <h2 class="section-title">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+            بوت تليجرام لإدارة الطلبات والإشعارات (Admin Bot)
+          </h2>
+          <p style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 4px;">
+            يستقبل الطلبات الجديدة لحظياً مع صور الإيصالات ويتيح لك تغيير حالة الطلب، إحصائيات المبيعات، ومراقبة المخزون من تليجرام مباشرة.
+          </p>
+        </div>
+        <span id="tg-status-pill" style="display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; font-size:0.78rem; font-weight:700; background:rgba(161,161,170,0.12); color:#a1a1aa; border:1px solid rgba(161,161,170,0.28);">
+          ⚪ غير مفعّل بعد
+        </span>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px; align-items:start;">
+        <div class="form-group">
+          <label for="setting-tg-token">🤖 توكن بوت</label>
+          <input type="password" id="setting-tg-token" class="form-control" dir="ltr" autocomplete="off">
+          <small id="tg-token-hint" style="display:block; margin-top:6px; font-size:0.75rem; color:var(--text-muted);"></small>
+        </div>
+        <div class="form-group">
+          <label for="setting-tg-chats">🪪 معرفات الأدمن</label>
+          <input type="text" id="setting-tg-chats" class="form-control" dir="ltr">
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:10px; margin:12px 0 18px;">
+        <input type="checkbox" id="setting-tg-enabled" checked style="width:18px; height:18px; cursor:pointer;">
+        <label for="setting-tg-enabled" style="margin:0; cursor:pointer; font-weight:700; font-size:0.88rem;">
+          تفعيل إشعارات الطلبات الفورية والأزرار التفاعلية على تليجرام
+        </label>
+      </div>
+
+      <div id="tg-error-box" style="display:none; margin-bottom:14px; padding:10px 14px; border-radius:10px; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#fca5a5; font-size:0.82rem; font-weight:600;"></div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+        <button type="button" class="btn btn-white" id="save-tg-btn" onclick="saveTelegramSettings()">
+          حفظ وتشغيل البوت ✓
+        </button>
+        <button type="button" class="btn btn-dark" id="test-tg-btn" onclick="sendTelegramTest()">
+          📲 إرسال رسالة تجربة
+        </button>
+        <button type="button" class="btn btn-dark" id="clear-tg-btn" onclick="clearTelegramToken()" style="display:none; color:#f87171; border-color:rgba(239,68,68,0.35);">
+          حذف التوكن
         </button>
       </div>
     </section>
@@ -767,35 +898,49 @@
             <input type="text" id="edit-discount-text" class="form-control" placeholder="وفر 230 ج.م">
           </div>
 
-          <!-- Image 1: Main Image -->
-          <div class="form-group full">
-            <label>رابط الصورة الأساسية للمنتج:</label>
-            <input type="text" id="edit-image-url" class="form-control" placeholder="assets/img/products/model_black.jpg">
-            <div class="upload-preview-box">
-              <img id="preview-main-img" src="" class="upload-preview-img" alt="معاينة">
-              <div style="flex-grow: 1;">
-                <label style="font-size: 0.75rem; color: #fff; cursor: pointer; display: inline-block; background: var(--bg-secondary); padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border-color);">
-                  📁 رفع صورة من جهازك
-                  <input type="file" accept="image/*" style="display: none;" onchange="uploadImageFile(this, 'edit-image-url', 'preview-main-img')">
-                </label>
-                <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">يمكنك كتابة الرابط مباشرة أو رفع صورة جديدة</div>
+          <!-- Stock / Inventory Count -->
+          <div class="form-group full" style="background: rgba(255, 255, 255, 0.03); padding: 14px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); margin-top: 4px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <div>
+                <label style="font-weight: 800; color: #fff; font-size: 0.92rem; margin-bottom: 2px; display: block;">الكمية المتوفرة في المخزن (عدد القطع):</label>
+                <p style="font-size: 0.78rem; color: var(--text-secondary); margin: 0;">
+                  لو حددت العدد <strong>0</strong>، المنتج هيظهر في المتجر تلقائياً <strong>نفدت الكمية (Sold Out)</strong> ومش هيقدر العميل يطلبه.
+                </p>
               </div>
+              <div id="stock-badge-preview" style="font-size: 0.78rem; font-weight: 800; padding: 4px 10px; border-radius: 4px; background: rgba(34, 197, 94, 0.15); color: #22c55e; border: 1px solid rgba(34,197,94,0.35);">متوفر</div>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 8px; max-width: 320px; margin-top: 10px;">
+              <button type="button" class="btn btn-dark" style="padding: 6px 14px; font-weight: 800; font-size: 1.1rem;" onclick="stepStock(-1)">-</button>
+              <input type="number" id="edit-stock" class="form-control" required min="0" step="1" style="text-align: center; font-weight: 800; font-size: 1.15rem; width: 90px;" oninput="updateStockPreview()">
+              <button type="button" class="btn btn-dark" style="padding: 6px 14px; font-weight: 800; font-size: 1.1rem;" onclick="stepStock(1)">+</button>
+              <button type="button" class="btn btn-dark" style="padding: 6px 10px; font-size: 0.78rem; color: #ef4444; border-color: rgba(239,68,68,0.4); margin-right: 6px;" onclick="setStockZero()">تعيين 0 (Sold Out)</button>
             </div>
           </div>
 
-          <!-- Image 2: Hover / Detail Image -->
-          <div class="form-group full">
-            <label>صورة التفاصيل عند تمرير الماوس (Hover Image):</label>
-            <input type="text" id="edit-hover-url" class="form-control" placeholder="assets/img/products/waistband_detail.jpg">
-            <div class="upload-preview-box">
-              <img id="preview-hover-img" src="" class="upload-preview-img" alt="معاينة">
-              <div style="flex-grow: 1;">
-                <label style="font-size: 0.75rem; color: #fff; cursor: pointer; display: inline-block; background: var(--bg-secondary); padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border-color);">
-                  📁 رفع صورة من جهازك
-                  <input type="file" accept="image/*" style="display: none;" onchange="uploadImageFile(this, 'edit-hover-url', 'preview-hover-img')">
-                </label>
-                <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">تظهر عندما يقف الزائر بالماوس على كارت المنتج</div>
+          <!-- Gallery Section (4 Product Photos + Extra) -->
+          <div class="form-group full" style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 16px; margin-top: 6px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+              <div>
+                <label style="font-weight: 800; color: #fff; font-size: 0.95rem; margin-bottom: 3px; display: block;">معرض صور المنتج (Product Images — 4 صور):</label>
+                <p style="font-size: 0.78rem; color: var(--text-secondary); margin: 0;">
+                  ارفع حتى 4 صور (أو أكثر) لكل منتج مباشرة من جهازك، أو اختر من الصور الجاهزة. ستظهر في كروت المتجر والمعاينة السريعة.
+                </p>
               </div>
+              <button type="button" class="btn btn-dark" style="font-size: 0.78rem; padding: 5px 12px;" onclick="addExtraGallerySlot()">+ إضافة صورة إضافية</button>
+            </div>
+
+            <!-- Quick Presets -->
+            <div style="margin-bottom: 14px; background: var(--bg-card); padding: 8px 12px; border-radius: var(--radius-sm); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border: 1px solid var(--border-color);">
+              <span style="font-size: 0.75rem; color: var(--text-muted);">⚡ تعيين صور جاهزة بسرعة:</span>
+              <button type="button" class="btn btn-dark" style="padding: 3px 9px; font-size: 0.72rem;" onclick="applyPresetImages('black')">صور الأسود (4)</button>
+              <button type="button" class="btn btn-dark" style="padding: 3px 9px; font-size: 0.72rem;" onclick="applyPresetImages('grey')">صور الرمادي (4)</button>
+              <button type="button" class="btn btn-dark" style="padding: 3px 9px; font-size: 0.72rem;" onclick="applyPresetImages('charcoal')">صور الشاركول (4)</button>
+            </div>
+
+            <!-- Gallery Slots List -->
+            <div id="gallery-slots-container" style="display: flex; flex-direction: column; gap: 10px;">
+              <!-- Populated dynamically by renderGallerySlots() -->
             </div>
           </div>
 
@@ -844,15 +989,48 @@
   <script>
     let productsList = [];
     let currentSettings = {};
+    let adminOrders = [];
+    let currentOrderFilter = 'all';
 
-    function handlePinSubmit(e) {
+    function getAdminToken() {
+      return sessionStorage.getItem('reign_admin_token') || '';
+    }
+
+    function authHeaders(extra = {}) {
+      const token = getAdminToken();
+      return token
+        ? { ...extra, 'Authorization': `Bearer ${token}` }
+        : { ...extra };
+    }
+
+    async function handlePinSubmit(e) {
       e.preventDefault();
       const pin = document.getElementById('admin-pin-input').value.trim();
-      if (pin === '1234') {
-        sessionStorage.setItem('reign_admin_auth', 'true');
-        showDashboard();
-      } else {
-        document.getElementById('pin-error').style.display = 'block';
+      const errEl = document.getElementById('pin-error');
+      if (errEl) errEl.style.display = 'none';
+
+      try {
+        const res = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin })
+        });
+        const json = await res.json();
+        if (res.ok && json.success && json.token) {
+          sessionStorage.setItem('reign_admin_token', json.token);
+          sessionStorage.setItem('reign_admin_auth', 'true');
+          showDashboard();
+          return;
+        }
+        if (errEl) {
+          errEl.textContent = json.error || 'كود الدخول غير صحيح';
+          errEl.style.display = 'block';
+        }
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = 'تعذر الاتصال بالسيرفر';
+          errEl.style.display = 'block';
+        }
       }
     }
 
@@ -864,60 +1042,117 @@
 
     function logoutAdmin() {
       sessionStorage.removeItem('reign_admin_auth');
+      sessionStorage.removeItem('reign_admin_token');
       window.location.reload();
     }
 
-    // Load All Data
+    // Load All Data from MongoDB Backend
     async function loadDashboardData() {
       await Promise.all([
         loadAnalytics(),
+        loadAdminStats(),
+        loadAdminOrders(),
         loadProducts(),
-        loadSettings()
+        loadSettings(),
+        loadTelegramSettings()
       ]);
+    }
+
+    async function loadAdminStats() {
+      try {
+        const res = await fetch('/api/stats?t=' + Date.now(), { headers: authHeaders() });
+        if (res.status === 401) return logoutAdmin();
+        if (!res.ok) return;
+        const json = await res.json();
+        const s = (json && json.data) || {};
+        const revEl = document.getElementById('stat-revenue');
+        const totEl = document.getElementById('stat-total-orders');
+        const pendEl = document.getElementById('stat-pending-orders');
+        if (revEl) revEl.textContent = `${s.totalRevenue || 0} ج.م`;
+        if (totEl) totEl.textContent = s.totalOrders || 0;
+        if (pendEl) pendEl.textContent = `${s.pendingOrders || 0} قيد المتابعة`;
+      } catch (e) {}
     }
 
     // Analytics
     async function loadAnalytics() {
       try {
-        const res = await fetch('/api/analytics');
+        const res = await fetch('/api/analytics?t=' + Date.now());
         if (res.ok) {
           const data = await res.json();
           document.getElementById('stat-today-visitors').textContent = data.today_visitors || 0;
-          document.getElementById('stat-alltime-visitors').textContent = data.all_time_visitors || 0;
-          document.getElementById('stat-today-date').textContent = `تاريخ اليوم: ${data.today_date || 'اليوم'}`;
+          const allEl = document.getElementById('stat-alltime-visitors');
+          if (allEl) allEl.textContent = `${data.all_time_visitors || data.total_visits || 0} إجمالي`;
+          document.getElementById('stat-today-date').textContent = `تاريخ اليوم: ${data.today_date || 'نشط'}`;
+          return;
         }
-      } catch (e) {
-        console.error('Analytics load error', e);
-      }
+      } catch (e) {}
+      document.getElementById('stat-today-visitors').textContent = '0';
+      const allEl = document.getElementById('stat-alltime-visitors');
+      if (allEl) allEl.textContent = '0 إجمالي';
+      document.getElementById('stat-today-date').textContent = 'تاريخ اليوم: نشط';
     }
 
-    // Products
+    // Products directly from MongoDB /api/products
     async function loadProducts() {
+      try { localStorage.removeItem('reign_custom_products'); } catch (e) {}
+      let baseList = [];
       try {
-        const res = await fetch('/api/products');
+        const res = await fetch('/api/products?t=' + Date.now());
         if (res.ok) {
-          productsList = await res.json();
-          renderProducts();
+          const json = await res.json();
+          baseList = Array.isArray(json) ? json : (json && Array.isArray(json.data) ? json.data : []);
         }
-      } catch (e) {
-        console.error('Products load error', e);
+      } catch (e) {}
+
+      if (!baseList.length) {
+        try {
+          const fallback = await fetch('data/products.json?v=' + Date.now());
+          if (fallback.ok) baseList = await fallback.json();
+        } catch (err) {}
+      }
+      productsList = baseList;
+      renderProducts();
+    }
+
+    async function resetToOfficialProducts() {
+      if (confirm('هل أنت متأكد من تحديث قائمة المنتجات من السيرفر وقاعدة البيانات؟')) {
+        await loadProducts();
+        showToast('تم تحديث بيانات المنتجات من السيرفر بنجاح!');
       }
     }
 
     function renderProducts() {
       document.getElementById('stat-products-count').textContent = productsList.length;
       const grid = document.getElementById('admin-prods-grid');
+      if (!grid) return;
+
+      if (!productsList || productsList.length === 0) {
+        grid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-secondary);">لا توجد منتجات محملة.</div>`;
+        return;
+      }
 
       grid.innerHTML = productsList.map(p => {
         const hasDiscount = p.has_discount !== false && p.old_price && p.price < p.old_price;
         const discountText = p.discount || (p.old_price ? `وفر ${p.old_price - p.price} ج.م` : '');
         const sizes = p.sizes || ['M, L', 'XL, XXL'];
+        const stock = p.stock !== undefined ? Number(p.stock) : 50;
+        const isSoldOut = stock <= 0;
 
+        const cardImgs = (p.images && p.images.length) ? p.images : [p.image, p.hover_image].filter(Boolean);
         return `
           <div class="admin-prod-card" id="admin-card-${p.id}">
             <div class="admin-prod-media">
               <img src="${p.image || 'assets/img/placeholder.svg'}" class="admin-prod-img" alt="${p.name_ar || p.name}">
-              ${p.badge ? `<span class="admin-prod-badge">${p.badge}</span>` : ''}
+              <div style="position: absolute; bottom: 8px; right: 8px; display: flex; gap: 4px; background: rgba(0,0,0,0.7); padding: 3px 6px; border-radius: 4px; backdrop-filter: blur(4px); z-index: 2;">
+                ${cardImgs.slice(0, 4).map((im, idx) => `
+                  <img src="${im}" style="width: 22px; height: 22px; object-fit: cover; border-radius: 2px; border: 1px solid rgba(255,255,255,0.4);" title="صورة ${idx+1}">
+                `).join('')}
+                <span style="font-size: 0.7rem; color: #fff; align-self: center; margin-right: 2px; font-weight: 700;">${cardImgs.length} صور</span>
+              </div>
+              ${isSoldOut ? `
+                <span class="admin-prod-badge" style="background: #dc2626; color: #fff;">نفدت الكمية · 0 قطع</span>
+              ` : (p.badge ? `<span class="admin-prod-badge">${p.badge}</span>` : '')}
             </div>
 
             <div class="admin-prod-body">
@@ -929,15 +1164,40 @@
                 ${hasDiscount ? `<span class="discount-pill">${discountText}</span>` : `<span class="no-discount-pill">خصم غير مفعل</span>`}
               </div>
 
+              <!-- Live Stock Counter in Admin -->
+              <div class="admin-stock-row" style="margin: 8px 0 10px; display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; background: rgba(255,255,255,0.03); border-radius: 6px; border: 1px solid var(--border-color);">
+                <span style="font-size: 0.78rem; color: var(--text-secondary); font-weight: 700;">المخزون:</span>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  ${isSoldOut ? `
+                    <span style="font-size: 0.75rem; font-weight: 800; color: #ef4444; background: rgba(239, 68, 68, 0.14); padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(239,68,68,0.35);">
+                      ⚠️ 0 قطع (Sold Out)
+                    </span>
+                  ` : `
+                    <span style="font-size: 0.75rem; font-weight: 800; color: #22c55e; background: rgba(34, 197, 94, 0.14); padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(34,197,94,0.35);">
+                      ✓ ${stock} قطعة متوفرة
+                    </span>
+                  `}
+                  
+                  <div style="display: flex; gap: 4px;">
+                    <button type="button" class="btn btn-dark" style="padding: 2px 7px; font-size: 0.8rem; font-weight: 800;" onclick="quickUpdateStock('${p.id}', -1)" title="إنقاص قطعة واحدة">-</button>
+                    <button type="button" class="btn btn-dark" style="padding: 2px 7px; font-size: 0.8rem; font-weight: 800;" onclick="quickUpdateStock('${p.id}', 1)" title="زيادة قطعة واحدة">+</button>
+                    <button type="button" class="btn btn-dark" style="padding: 2px 7px; font-size: 0.72rem; color: #ef4444; border-color: rgba(239,68,68,0.3);" onclick="quickSetSoldOut('${p.id}')" title="تصفير المخزون ليصبح Sold Out فوراً">0</button>
+                  </div>
+                </div>
+              </div>
+
               <div class="sizes-indicator">
                 <span>المقاسات:</span>
                 ${sizes.map(s => `<span class="size-tag">${s}</span>`).join('')}
               </div>
 
-              <div class="admin-prod-footer">
-                <button class="btn btn-white" style="flex: 1; justify-content: center; font-size: 0.82rem;" onclick="openEditModal('${p.id}')">
+              <div class="admin-prod-footer" style="display:flex; gap:8px;">
+                <button class="btn btn-white" style="flex: 1; justify-content: center; font-size: 0.85rem; font-weight: 700;" onclick="openEditModal('${p.id}')">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                   تعديل المنتج والأسعار
+                </button>
+                <button class="btn btn-dark" style="font-size: 0.8rem; color:#ef4444; border-color:rgba(239,68,68,0.35);" onclick="deleteAdminProduct('${p.id}', '${(p.name_ar || p.name).replace(/'/g, '')}')" title="حذف المنتج">
+                  🗑️
                 </button>
               </div>
             </div>
@@ -946,33 +1206,530 @@
       }).join('');
     }
 
-    // Settings
-    async function loadSettings() {
-      try {
-        const res = await fetch('/api/settings');
-        if (res.ok) {
-          currentSettings = await res.json();
-          document.getElementById('setting-whatsapp').value = currentSettings.whatsapp || '01277141615';
-        }
-      } catch (e) {
-        console.error('Settings load error', e);
+    // Export products.json
+    function downloadProductsJson() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(productsList, null, 2));
+      const dlAnchor = document.createElement('a');
+      dlAnchor.setAttribute("href", dataStr);
+      dlAnchor.setAttribute("download", "products.json");
+      document.body.appendChild(dlAnchor);
+      dlAnchor.click();
+      dlAnchor.remove();
+      showToast('تم تحميل ملف products.json المحدث بنجاح!');
+    }
+
+    // ============================================================
+    // Orders Management Dashboard (Like Tipica)
+    // ============================================================
+    const ORDER_STATUS_META = {
+      confirmed: { label: 'مؤكد / جديد', color: '#3b82f6', bg: 'rgba(59,130,246,0.14)' },
+      processing: { label: 'جاري التجهيز', color: '#eab308', bg: 'rgba(234,179,8,0.14)' },
+      shipped: { label: 'تم الشحن', color: '#a855f7', bg: 'rgba(168,85,247,0.14)' },
+      delivered: { label: 'تم التسليم', color: '#22c55e', bg: 'rgba(34,197,94,0.14)' },
+      cancelled: { label: 'ملغي', color: '#ef4444', bg: 'rgba(239,68,68,0.14)' }
+    };
+
+    window.setOrderFilter = function(status, btn) {
+      currentOrderFilter = status;
+      document.querySelectorAll('.order-filter-btn').forEach(b => {
+        b.classList.remove('btn-white', 'active');
+        b.classList.add('btn-dark');
+      });
+      if (btn) {
+        btn.classList.remove('btn-dark');
+        btn.classList.add('btn-white', 'active');
       }
+      renderAdminOrders();
+    };
+
+    window.loadAdminOrders = async function() {
+      const container = document.getElementById('admin-orders-list');
+      try {
+        const res = await fetch('/api/orders?t=' + Date.now(), { headers: authHeaders() });
+        if (res.status === 401) return logoutAdmin();
+        const json = await res.json();
+        adminOrders = (json && json.data) || [];
+        renderAdminOrders();
+      } catch (e) {
+        if (container) container.innerHTML = `<div style="text-align:center; padding:24px; color:#f87171;">تعذر تحميل الطلبات</div>`;
+      }
+    };
+
+    function formatArabicDate(iso) {
+      if (!iso) return '-';
+      try {
+        return new Date(iso).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' });
+      } catch {
+        return iso;
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    window.renderAdminOrders = function() {
+      const container = document.getElementById('admin-orders-list');
+      if (!container) return;
+
+      const q = (document.getElementById('orders-search-input')?.value || '').trim().toLowerCase();
+      let list = [...adminOrders];
+      if (currentOrderFilter !== 'all') {
+        list = list.filter(o => o.status === currentOrderFilter);
+      }
+      if (q) {
+        list = list.filter(o =>
+          String(o.orderId || '').toLowerCase().includes(q) ||
+          String(o.customer?.name || '').toLowerCase().includes(q) ||
+          String(o.customer?.phone || '').toLowerCase().includes(q) ||
+          String(o.customer?.governorate || '').toLowerCase().includes(q)
+        );
+      }
+
+      if (!list.length) {
+        container.innerHTML = `<div style="text-align:center; padding:34px; color:var(--text-secondary); border:1px dashed var(--border-color); border-radius:12px;">لا توجد طلبات مطابقة حالياً</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(o => {
+        const st = ORDER_STATUS_META[o.status] || ORDER_STATUS_META.confirmed;
+        const chName = o.transferChannel === 'instapay' ? 'إنستا باي (InstaPay)' : 'فودافون كاش';
+
+        let payBadgeHtml = '';
+        if (o.paymentScope === 'shipping_only') {
+          payBadgeHtml = `
+            <div style="background:rgba(234,179,8,0.12); border:1px solid rgba(234,179,8,0.4); border-radius:10px; padding:10px 12px; margin-top:8px;">
+              <div style="color:#eab308; font-weight:800; font-size:0.86rem;">📲 تحويل ${chName} — اختار: دفع مصاريف الشحن فقط</div>
+              <div style="font-size:0.82rem; margin-top:4px; display:flex; flex-wrap:wrap; gap:12px;">
+                <span>مدفوع مقدماً (الشحن): <strong style="color:#22c55e;">${o.paidAmountNow} ج.م</strong></span>
+                <span>متبقي تحصيل عند الاستلام: <strong style="color:#f59e0b;">${o.codRemaining} ج.م</strong></span>
+              </div>
+              ${o.transferSender ? `<div style="font-size:0.78rem; color:var(--text-secondary); margin-top:3px;">حساب المحوّل: ${escapeHtml(o.transferSender)}</div>` : ''}
+            </div>
+          `;
+        } else if (o.paymentScope === 'full_order') {
+          payBadgeHtml = `
+            <div style="background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.4); border-radius:10px; padding:10px 12px; margin-top:8px;">
+              <div style="color:#22c55e; font-weight:800; font-size:0.86rem;">✅ تحويل ${chName} — اختار: دفع الأوردر كامل</div>
+              <div style="font-size:0.82rem; margin-top:4px; display:flex; flex-wrap:wrap; gap:12px;">
+                <span>مدفوع بالكامل: <strong style="color:#22c55e;">${o.paidAmountNow} ج.م</strong></span>
+                <span>متبقي عند الاستلام: <strong>0 ج.م</strong></span>
+              </div>
+              ${o.transferSender ? `<div style="font-size:0.78rem; color:var(--text-secondary); margin-top:3px;">حساب المحوّل: ${escapeHtml(o.transferSender)}</div>` : ''}
+            </div>
+          `;
+        } else {
+          payBadgeHtml = `
+            <div style="background:rgba(255,255,255,0.04); border:1px solid var(--border-color); border-radius:10px; padding:10px 12px; margin-top:8px;">
+              <div style="font-weight:800; font-size:0.86rem;">💵 دفع عند الاستلام (COD)</div>
+              <div style="font-size:0.82rem; margin-top:4px;">المطلوب تحصيله من العميل عند الاستلام: <strong style="color:#fff;">${o.total} ج.م</strong></div>
+            </div>
+          `;
+        }
+
+        const itemsHtml = (o.items || []).map(it => `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.05); font-size:0.84rem;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <img src="${it.image || 'assets/img/placeholder.svg'}" style="width:36px; height:36px; object-fit:cover; border-radius:6px;">
+              <div>
+                <div style="font-weight:700;">${escapeHtml(it.name)}</div>
+                <div style="font-size:0.76rem; color:var(--text-secondary);">مقاس: ${escapeHtml(it.size)} · الكمية: ${it.quantity}</div>
+              </div>
+            </div>
+            <strong>${it.totalPrice} ج.م</strong>
+          </div>
+        `).join('');
+
+        return `
+          <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:14px; padding:16px;">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border-color);">
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <span style="font-family:monospace; font-weight:900; font-size:1.05rem;">#${escapeHtml(o.orderId)}</span>
+                <span style="font-size:0.76rem; padding:3px 10px; border-radius:999px; font-weight:800; background:${st.bg}; color:${st.color};">${st.label}</span>
+                <span style="font-size:0.76rem; color:var(--text-secondary);">${formatArabicDate(o.createdAt)}</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <select class="form-control" style="width:auto; padding:6px 10px; font-size:0.82rem;" onchange="updateAdminOrderStatus('${o.orderId}', this.value)">
+                  ${Object.entries(ORDER_STATUS_META).map(([k, m]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${m.label}</option>`).join('')}
+                </select>
+                ${o.receiptImage ? `<button type="button" class="btn btn-dark" style="font-size:0.8rem; border-color:rgba(234,179,8,0.45); color:#eab308;" onclick="openReceiptLightbox('${escapeHtml(o.receiptImage)}', '${escapeHtml(o.orderId)}')">🖼️ عرض إيصال التحويل</button>` : ''}
+                <button type="button" class="btn btn-dark" style="font-size:0.8rem; color:#ef4444; border-color:rgba(239,68,68,0.35);" onclick="deleteAdminOrder('${o.orderId}')">🗑️ حذف</button>
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin-top:12px;">
+              <div>
+                <div style="font-size:0.84rem; line-height:1.75;">
+                  <div><strong>👤 العميل:</strong> ${escapeHtml(o.customer?.name)}</div>
+                  <div><strong>📞 الموبايل:</strong> <a href="tel:${escapeHtml(o.customer?.phone)}" style="color:#38bdf8; direction:ltr; unicode-bidi:embed;">${escapeHtml(o.customer?.phone)}</a>${o.customer?.phone2 ? ` · <a href="tel:${escapeHtml(o.customer.phone2)}" style="color:#38bdf8;">${escapeHtml(o.customer.phone2)}</a>` : ''}</div>
+                  <div><strong>📍 المحافظة:</strong> ${escapeHtml(o.customer?.governorate)}${o.customer?.city ? ' - ' + escapeHtml(o.customer.city) : ''} (شحن: ${o.shippingFee} ج.م)</div>
+                  <div><strong>🏠 العنوان:</strong> ${escapeHtml(o.customer?.address)}</div>
+                  ${o.customer?.notes ? `<div><strong>📝 ملاحظات:</strong> ${escapeHtml(o.customer.notes)}</div>` : ''}
+                </div>
+                ${payBadgeHtml}
+              </div>
+
+              <div>
+                <div style="font-size:0.8rem; font-weight:800; color:var(--text-secondary); margin-bottom:6px;">المنتجات المطلوبة:</div>
+                ${itemsHtml}
+                <div style="display:flex; justify-content:space-between; font-size:0.84rem; margin-top:8px;">
+                  <span>المنتجات: ${o.subtotal} ج.م + الشحن: ${o.shippingFee} ج.م</span>
+                  <strong style="font-size:0.95rem;">الإجمالي: ${o.total} ج.م</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    };
+
+    window.updateAdminOrderStatus = async function(orderId, status) {
+      try {
+        const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/status`, {
+          method: 'PUT',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ status })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error || 'فشل التحديث');
+        showToast(`تم تحديث حالة الطلب #${orderId} بنجاح!`);
+        await Promise.all([loadAdminOrders(), loadAdminStats(), loadProducts()]);
+      } catch (e) {
+        showToast(e.message || 'تعذر تحديث الحالة');
+      }
+    };
+
+    window.deleteAdminOrder = async function(orderId) {
+      if (!confirm(`هل تريد حذف الطلب #${orderId} نهائياً؟`)) return;
+      try {
+        const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, {
+          method: 'DELETE',
+          headers: authHeaders()
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error || 'فشل الحذف');
+        showToast(`تم حذف الطلب #${orderId}`);
+        await Promise.all([loadAdminOrders(), loadAdminStats()]);
+      } catch (e) {
+        showToast(e.message || 'تعذر حذف الطلب');
+      }
+    };
+
+    window.openReceiptLightbox = function(imgSrc, orderId) {
+      let modal = document.getElementById('admin-lightbox-modal');
+      if (!modal) return;
+      const cleanSrc = imgSrc.startsWith('/') || imgSrc.startsWith('http') || imgSrc.startsWith('data:') ? imgSrc : '/' + imgSrc;
+      document.getElementById('lightbox-img').src = cleanSrc;
+      document.getElementById('lightbox-caption').textContent = `صورة إيصال التحويل — طلب #${orderId}`;
+      modal.style.display = 'flex';
+    };
+
+    window.closeReceiptLightbox = function() {
+      const modal = document.getElementById('admin-lightbox-modal');
+      if (modal) modal.style.display = 'none';
+    };
+
+    // Settings directly synced with MongoDB
+    async function loadSettings() {
+      try { localStorage.removeItem('reign_custom_settings'); } catch (e) {}
+      try {
+        const res = await fetch('/api/settings?t=' + Date.now());
+        if (res.ok) {
+          const json = await res.json();
+          currentSettings = (json && json.data) ? json.data : json;
+          fillSettingsInputs(currentSettings);
+          return;
+        }
+      } catch (e) {}
+      try {
+        const fallback = await fetch('data/settings.json?t=' + Date.now());
+        if (fallback.ok) {
+          currentSettings = await fallback.json();
+          fillSettingsInputs(currentSettings);
+        }
+      } catch (err) {}
+    }
+
+    function fillSettingsInputs(s) {
+      const pay = (s && s.paymentSettings) || {};
+      const rates = (s && s.shippingRates) || {};
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v !== undefined && v !== null ? v : ''; };
+      setVal('setting-instapay', pay.instapayId || '');
+      setVal('setting-vodafone', pay.walletNumber || '');
+      setVal('setting-ship-cairo', rates.cairo_giza ?? 60);
+      setVal('setting-ship-sharqia', rates.sharqia ?? 70);
+      setVal('setting-ship-delta', rates.alex_delta ?? 70);
+      setVal('setting-ship-upper', rates.upper_egypt ?? 85);
+      setVal('setting-announcement', s.announcement || '');
     }
 
     async function saveStoreSettings() {
-      currentSettings.whatsapp = document.getElementById('setting-whatsapp').value.trim() || '01277141615';
+      const btn = document.getElementById('save-settings-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'جاري الحفظ...'; }
+
+      const payload = {
+        ...currentSettings,
+        paymentSettings: {
+          instapayId: document.getElementById('setting-instapay').value.trim(),
+          walletNumber: document.getElementById('setting-vodafone').value.trim()
+        },
+        shippingRates: {
+          cairo_giza: Math.max(0, Number(document.getElementById('setting-ship-cairo').value) || 0),
+          sharqia: Math.max(0, Number(document.getElementById('setting-ship-sharqia').value) || 0),
+          alex_delta: Math.max(0, Number(document.getElementById('setting-ship-delta').value) || 0),
+          upper_egypt: Math.max(0, Number(document.getElementById('setting-ship-upper').value) || 0)
+        },
+        announcement: document.getElementById('setting-announcement').value.trim()
+      };
 
       try {
-        await fetch('/api/settings', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(currentSettings)
+        const res = await fetch('/api/settings', {
+          method: 'PUT',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(payload)
         });
-        showToast('تم حفظ إعدادات المتجر بنجاح!');
+        if (res.status === 401) return logoutAdmin();
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error || 'فشل حفظ الإعدادات');
+        currentSettings = json.data;
+        showToast('تم حفظ بيانات الدفع ومصاريف الشحن في قاعدة البيانات بنجاح ✓');
       } catch (e) {
-        showToast('حدث خطأ في الاتصال بالسيرفر');
+        showToast(e.message || 'حدث خطأ أثناء حفظ الإعدادات');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'حفظ الإعدادات وتطبيقها فوراً بالموقع ✓'; }
       }
     }
+
+    function renderTelegramStatus(s) {
+      const pill = document.getElementById('tg-status-pill');
+      const hint = document.getElementById('tg-token-hint');
+      const chatsInput = document.getElementById('setting-tg-chats');
+      const enabledEl = document.getElementById('setting-tg-enabled');
+      const clearBtn = document.getElementById('clear-tg-btn');
+      const errBox = document.getElementById('tg-error-box');
+
+      if (!s) return;
+      if (enabledEl) enabledEl.checked = Boolean(s.enabled);
+      if (chatsInput && document.activeElement !== chatsInput) {
+        chatsInput.value = Array.isArray(s.adminChatIds) ? s.adminChatIds.join(', ') : '';
+      }
+      if (clearBtn) clearBtn.style.display = s.configured ? 'inline-flex' : 'none';
+      if (hint) {
+        hint.textContent = s.configured ? `محفوظ حالياً (${s.maskedToken})` : '';
+      }
+      if (errBox) {
+        if (s.lastError) {
+          errBox.textContent = '⚠️ آخر تنبيه اتصال: ' + s.lastError;
+          errBox.style.display = 'block';
+        } else {
+          errBox.style.display = 'none';
+        }
+      }
+      if (pill) {
+        if (s.configured && s.enabled && s.polling) {
+          const uname = s.botUsername ? '@' + s.botUsername : (s.botFirstName || 'متصل');
+          const linked = (s.adminChatIds || []).length;
+          pill.textContent = linked > 0 ? `🟢 متصل (${uname}) · ${linked}` : `🟡 متصل (${uname})`;
+          pill.style.background = linked > 0 ? 'rgba(34, 197, 94, 0.14)' : 'rgba(245, 158, 11, 0.14)';
+          pill.style.color = linked > 0 ? '#4ade80' : '#fbbf24';
+          pill.style.borderColor = linked > 0 ? 'rgba(34, 197, 94, 0.35)' : 'rgba(245, 158, 11, 0.35)';
+        } else if (s.configured && !s.enabled) {
+          pill.textContent = '⏸ متوقف مؤقتاً';
+          pill.style.background = 'rgba(245, 158, 11, 0.12)';
+          pill.style.color = '#fbbf24';
+          pill.style.borderColor = 'rgba(245, 158, 11, 0.3)';
+        } else {
+          pill.textContent = '⚪ غير مفعّل';
+          pill.style.background = 'rgba(161, 161, 170, 0.12)';
+          pill.style.color = '#a1a1aa';
+          pill.style.borderColor = 'rgba(161, 161, 170, 0.28)';
+        }
+      }
+    }
+
+    async function loadTelegramSettings() {
+      try {
+        const res = await fetch('/api/admin/telegram?t=' + Date.now(), { headers: authHeaders() });
+        if (res.status === 401) return logoutAdmin();
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json && json.data) renderTelegramStatus(json.data);
+      } catch (e) {}
+    }
+
+    async function saveTelegramSettings() {
+      const btn = document.getElementById('save-tg-btn');
+      const tokenEl = document.getElementById('setting-tg-token');
+      const chatsEl = document.getElementById('setting-tg-chats');
+      const enabledEl = document.getElementById('setting-tg-enabled');
+      if (btn) { btn.disabled = true; btn.textContent = 'جاري التحقق والحفظ...'; }
+
+      const payload = {
+        enabled: enabledEl ? enabledEl.checked : true,
+        adminChatIds: chatsEl ? chatsEl.value.trim() : ''
+      };
+      if (tokenEl && tokenEl.value.trim()) {
+        payload.botToken = tokenEl.value.trim();
+      }
+
+      try {
+        const res = await fetch('/api/admin/telegram', {
+          method: 'PUT',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(payload)
+        });
+        if (res.status === 401) return logoutAdmin();
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error || 'فشل حفظ إعدادات البوت');
+        if (tokenEl) tokenEl.value = '';
+        renderTelegramStatus(json.data);
+        showToast(json.warning || 'تم حفظ إعدادات بوت تليجرام وتشغيله بنجاح ✓');
+      } catch (e) {
+        showToast(e.message || 'تعذر حفظ إعدادات تليجرام');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'حفظ وتشغيل البوت ✓'; }
+      }
+    }
+
+    async function sendTelegramTest() {
+      const btn = document.getElementById('test-tg-btn');
+      const chatsEl = document.getElementById('setting-tg-chats');
+      if (btn) { btn.disabled = true; btn.textContent = 'جاري الإرسال...'; }
+      try {
+        const res = await fetch('/api/admin/telegram/test', {
+          method: 'POST',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ adminChatIds: chatsEl ? chatsEl.value.trim() : '' })
+        });
+        if (res.status === 401) return logoutAdmin();
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error || 'تعذر إرسال رسالة التجربة');
+        showToast(`تم إرسال رسالة الاختبار إلى ${json.data.sentCount} حساب بنجاح 📲`);
+      } catch (e) {
+        showToast(e.message || 'فشل إرسال رسالة الاختبار');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '📲 إرسال رسالة تجربة'; }
+      }
+    }
+
+    async function clearTelegramToken() {
+      if (!confirm('هل تريد حذف Bot Token وإيقاف بوت تليجرام؟')) return;
+      try {
+        const res = await fetch('/api/admin/telegram', {
+          method: 'PUT',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ clearToken: true, enabled: false })
+        });
+        if (res.status === 401) return logoutAdmin();
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error || 'تعذر حذف التوكن');
+        renderTelegramStatus(json.data);
+        showToast('تم إيقاف البوت وحذف التوكن');
+      } catch (e) {
+        showToast(e.message || 'تعذر حذف التوكن');
+      }
+    }
+
+    window.deleteAdminProduct = async function(pid, title) {
+      if (!confirm(`هل أنت متأكد من حذف المنتج "${title || pid}" نهائياً؟`)) return;
+      try {
+        const res = await fetch(`/api/products/${encodeURIComponent(pid)}`, {
+          method: 'DELETE',
+          headers: authHeaders()
+        });
+        if (res.status === 401) return logoutAdmin();
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error || 'فشل الحذف');
+        await loadProducts();
+        showToast('تم حذف المنتج من قاعدة البيانات');
+      } catch (e) {
+        showToast(e.message || 'تعذر حذف المنتج');
+      }
+    };
+
+    // Stock & Inventory Management Helpers
+    function updateStockPreview() {
+      const input = document.getElementById('edit-stock');
+      const preview = document.getElementById('stock-badge-preview');
+      if (!input || !preview) return;
+      const val = parseInt(input.value, 10);
+      if (isNaN(val) || val <= 0) {
+        preview.textContent = 'نفدت الكمية (Sold Out)';
+        preview.style.background = 'rgba(239, 68, 68, 0.15)';
+        preview.style.color = '#ef4444';
+        preview.style.border = '1px solid rgba(239, 68, 68, 0.35)';
+      } else if (val <= 5) {
+        preview.textContent = `مخزون منخفض (${val} قطع)`;
+        preview.style.background = 'rgba(245, 158, 11, 0.15)';
+        preview.style.color = '#f59e0b';
+        preview.style.border = '1px solid rgba(245, 158, 11, 0.35)';
+      } else {
+        preview.textContent = `متوفر (${val} قطعة)`;
+        preview.style.background = 'rgba(34, 197, 94, 0.15)';
+        preview.style.color = '#22c55e';
+        preview.style.border = '1px solid rgba(34, 197, 94, 0.35)';
+      }
+    }
+
+    function stepStock(delta) {
+      const input = document.getElementById('edit-stock');
+      if (!input) return;
+      const cur = parseInt(input.value, 10) || 0;
+      input.value = Math.max(0, cur + delta);
+      updateStockPreview();
+    }
+
+    function setStockZero() {
+      const input = document.getElementById('edit-stock');
+      if (!input) return;
+      input.value = 0;
+      updateStockPreview();
+    }
+
+    window.quickUpdateStock = async function(pid, delta) {
+      const p = productsList.find(item => item.id === pid);
+      if (!p) return;
+      const current = (p.stock !== undefined) ? Number(p.stock) : 50;
+      const next = Math.max(0, current + delta);
+      try {
+        const res = await fetch(`/api/products/${encodeURIComponent(pid)}`, {
+          method: 'PUT',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ stock: next })
+        });
+        if (res.status === 401) return logoutAdmin();
+        const json = await res.json();
+        if (res.ok && json.success) {
+          p.stock = json.data.stock;
+          p.is_sold_out = (p.stock === 0);
+          renderProducts();
+          showToast(next === 0 ? `تم تصفير مخزون "${p.name_ar || p.name}" (Sold Out)!` : `تم تحديث مخزون "${p.name_ar || p.name}": ${next} قطعة`);
+        }
+      } catch (e) { showToast('تعذر تحديث المخزون'); }
+    };
+
+    window.quickSetSoldOut = async function(pid) {
+      const p = productsList.find(item => item.id === pid);
+      if (!p) return;
+      try {
+        const res = await fetch(`/api/products/${encodeURIComponent(pid)}`, {
+          method: 'PUT',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ stock: 0 })
+        });
+        if (res.status === 401) return logoutAdmin();
+        if (res.ok) {
+          p.stock = 0;
+          p.is_sold_out = true;
+          renderProducts();
+          showToast(`تم تعيين "${p.name_ar || p.name}" إلى نفدت الكمية (Sold Out)!`);
+        }
+      } catch (e) { showToast('تعذر التحديث'); }
+    };
 
     // Edit Product Modal Handling
     function openEditModal(pid) {
@@ -990,15 +1747,17 @@
       document.getElementById('edit-has-discount').checked = hasDiscount;
       document.getElementById('edit-discount-text').value = p.discount || '';
 
-      document.getElementById('edit-image-url').value = p.image || '';
-      document.getElementById('preview-main-img').src = p.image || '';
-
-      document.getElementById('edit-hover-url').value = p.hover_image || '';
-      document.getElementById('preview-hover-img').src = p.hover_image || '';
+      // Populate 4 Gallery Images
+      const pImages = (p.images && p.images.length) ? p.images : [p.image, p.hover_image].filter(Boolean);
+      setGalleryImages(pImages);
 
       document.getElementById('edit-badge').value = p.badge || '';
       document.getElementById('edit-category').value = p.category || 'wide-leg';
       document.getElementById('edit-sizes').value = (p.sizes || ['M, L', 'XL, XXL']).join(' | ');
+
+      const currentStock = (p.stock !== undefined) ? Number(p.stock) : 50;
+      document.getElementById('edit-stock').value = currentStock;
+      updateStockPreview();
 
       toggleDiscountFields();
       document.getElementById('edit-prod-modal').classList.add('active');
@@ -1013,13 +1772,18 @@
       document.getElementById('edit-old-price').value = 1100;
       document.getElementById('edit-has-discount').checked = true;
       document.getElementById('edit-discount-text').value = 'وفر 230 ج.م';
-      document.getElementById('edit-image-url').value = 'assets/img/products/model_black.jpg';
-      document.getElementById('preview-main-img').src = 'assets/img/products/model_black.jpg';
-      document.getElementById('edit-hover-url').value = 'assets/img/products/waistband_detail.jpg';
-      document.getElementById('preview-hover-img').src = 'assets/img/products/waistband_detail.jpg';
+      // Populate default 4 images for new product
+      setGalleryImages([
+        'assets/img/products/black_1_model.jpg',
+        'assets/img/products/black_2_front.jpg',
+        'assets/img/products/black_3_detail.jpg',
+        'assets/img/products/black_4_side.png'
+      ]);
       document.getElementById('edit-badge').value = 'جديد';
       document.getElementById('edit-category').value = 'wide-leg';
       document.getElementById('edit-sizes').value = 'M, L | XL, XXL';
+      document.getElementById('edit-stock').value = 50;
+      updateStockPreview();
 
       toggleDiscountFields();
       document.getElementById('edit-prod-modal').classList.add('active');
@@ -1039,7 +1803,7 @@
       }
     }
 
-    // Save Product
+    // Save Product In-Place directly to MongoDB
     async function handleProductSave(e) {
       e.preventDefault();
       const pid = document.getElementById('edit-prod-id').value;
@@ -1047,6 +1811,7 @@
 
       const price = Number(document.getElementById('edit-price').value);
       const oldPrice = Number(document.getElementById('edit-old-price').value) || null;
+      const stock = Math.max(0, parseInt(document.getElementById('edit-stock').value, 10) || 0);
       const hasDiscount = document.getElementById('edit-has-discount').checked;
       let discountText = document.getElementById('edit-discount-text').value.trim();
 
@@ -1057,84 +1822,215 @@
       const sizesRaw = document.getElementById('edit-sizes').value;
       const sizes = sizesRaw.split('|').map(s => s.trim()).filter(Boolean);
 
-      const imgMain = document.getElementById('edit-image-url').value.trim();
-      const imgHover = document.getElementById('edit-hover-url').value.trim();
-      const imagesArr = [imgMain, imgHover, 'assets/img/products/reign_hangers.jpg'].filter(Boolean);
+      const galleryImgs = [];
+      document.querySelectorAll('.gallery-slot-input').forEach(inp => {
+        const v = inp.value.trim();
+        if (v) galleryImgs.push(v);
+      });
 
-      const payload = {
+      const imgMain = galleryImgs[0] || 'assets/img/placeholder.svg';
+      const imgHover = galleryImgs[1] || imgMain;
+
+      const productObj = {
+        id: pid || `reign-${Date.now()}`,
         name_ar: document.getElementById('edit-name-ar').value.trim(),
         name: document.getElementById('edit-name-ar').value.trim(),
         subtitle_ar: document.getElementById('edit-subtitle-ar').value.trim(),
         subtitle: document.getElementById('edit-subtitle-ar').value.trim(),
         price: price,
         old_price: oldPrice,
+        stock: stock,
+        is_sold_out: (stock === 0),
         has_discount: hasDiscount,
         discount: hasDiscount ? discountText : null,
         image: imgMain,
         hover_image: imgHover,
-        images: imagesArr,
+        images: galleryImgs.length ? galleryImgs : [imgMain, imgHover],
         badge: document.getElementById('edit-badge').value.trim(),
         category: document.getElementById('edit-category').value,
         sizes: sizes.length ? sizes : ['M, L', 'XL, XXL']
       };
 
       try {
-        if (isNew) {
-          payload.id = `reign-${Date.now()}`;
-          const res = await fetch('/api/products', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          if (res.ok) {
-            showToast('تمت إضافة المنتج بنجاح!');
-            closeEditModal();
-            loadProducts();
-          }
-        } else {
-          payload.id = pid;
-          const res = await fetch('/api/products/edit', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          if (res.ok) {
-            showToast('تم تعديل المنتج والأسعار بنجاح!');
-            closeEditModal();
-            loadProducts();
-          }
-        }
+        const endpoint = isNew ? '/api/products' : `/api/products/${encodeURIComponent(pid)}`;
+        const method = isNew ? 'POST' : 'PUT';
+        const res = await fetch(endpoint, {
+          method,
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(productObj)
+        });
+        if (res.status === 401) return logoutAdmin();
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error || 'فشل الحفظ');
+
+        await loadProducts();
+        closeEditModal();
+        showToast(isNew ? 'تمت إضافة المنتج وحفظه في قاعدة البيانات!' : 'تم تعديل المنتج وتحديثه فوراً على المتجر!');
       } catch (err) {
-        showToast('حدث خطأ أثناء حفظ المنتج');
+        showToast(err.message || 'تعذر حفظ المنتج');
       }
     }
 
-    // Image Upload Handler
-    async function uploadImageFile(fileInput, targetInputId, previewImgId) {
+    // ============================================================
+    // Gallery & Image Upload Management System (4 Photos + Extra)
+    // ============================================================
+    let currentGalleryImages = [];
+
+    function setGalleryImages(imgs) {
+      currentGalleryImages = Array.isArray(imgs) ? [...imgs] : [];
+      while (currentGalleryImages.length < 4) {
+        currentGalleryImages.push('');
+      }
+      renderGallerySlots();
+    }
+
+    function renderGallerySlots() {
+      const container = document.getElementById('gallery-slots-container');
+      if (!container) return;
+
+      const slotLabels = [
+        'الصورة 1 (الأساسية على الموديل - Main)',
+        'الصورة 2 (مفرود Flat-Lay / عند تمرير الماوس Hover)',
+        'الصورة 3 (تفاصيل الخامة والتطريز Detail)',
+        'الصورة 4 (زاوية جانبية أو مطوي Side View)'
+      ];
+
+      container.innerHTML = currentGalleryImages.map((src, i) => {
+        const label = slotLabels[i] || `صورة إضافية رقم ${i + 1}`;
+        return `
+          <div class="gallery-slot-box" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; align-items: center; gap: 12px;">
+            <img id="slot-preview-${i}" src="${src || 'assets/img/placeholder.svg'}" class="upload-preview-img" style="width: 54px; height: 54px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border-color); background: #111;" alt="صورة ${i+1}">
+            
+            <div style="flex-grow: 1; min-width: 0;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <span style="font-size: 0.78rem; font-weight: 700; color: #fff;">${label}</span>
+                ${i >= 4 ? `<button type="button" onclick="removeGallerySlot(${i})" style="background:none; border:none; color:#ef4444; font-size:0.75rem; cursor:pointer;">حذف</button>` : ''}
+              </div>
+              <div style="display: flex; gap: 8px;">
+                <input type="text" id="gallery-slot-${i}" class="form-control gallery-slot-input" style="font-size: 0.8rem; padding: 6px 10px;" value="${src || ''}" placeholder="assets/img/products/... أو رابط صورة أو صورة مرفوعة" oninput="updateSlotPreview(${i})">
+                <label class="btn btn-dark" style="cursor: pointer; padding: 6px 12px; font-size: 0.78rem; white-space: nowrap; margin: 0; display: flex; align-items: center; gap: 4px;">
+                  📁 رفع
+                  <input type="file" accept="image/*" style="display:none;" onchange="handleDeviceImageUpload(this, ${i})">
+                </label>
+                <button type="button" class="btn btn-dark" style="padding: 6px 8px; font-size: 0.75rem; color: #a1a1aa;" onclick="clearGallerySlot(${i})" title="مسح">✕</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateSlotPreview(i) {
+      const input = document.getElementById(`gallery-slot-${i}`);
+      const preview = document.getElementById(`slot-preview-${i}`);
+      if (input && preview) {
+        preview.src = input.value.trim() || 'assets/img/placeholder.svg';
+        currentGalleryImages[i] = input.value.trim();
+      }
+    }
+
+    function clearGallerySlot(i) {
+      const input = document.getElementById(`gallery-slot-${i}`);
+      const preview = document.getElementById(`slot-preview-${i}`);
+      if (input) input.value = '';
+      if (preview) preview.src = 'assets/img/placeholder.svg';
+      currentGalleryImages[i] = '';
+    }
+
+    function addExtraGallerySlot() {
+      currentGalleryImages.push('');
+      renderGallerySlots();
+    }
+
+    function removeGallerySlot(i) {
+      currentGalleryImages.splice(i, 1);
+      renderGallerySlots();
+    }
+
+    function applyPresetImages(color) {
+      let presets = [];
+      if (color === 'black') {
+        presets = [
+          'assets/img/products/black_1_model.jpg',
+          'assets/img/products/black_2_front.jpg',
+          'assets/img/products/black_3_detail.jpg',
+          'assets/img/products/black_4_side.png'
+        ];
+      } else if (color === 'grey') {
+        presets = [
+          'assets/img/products/grey_1_model.jpg',
+          'assets/img/products/grey_2_front.jpg',
+          'assets/img/products/grey_3_detail.jpg',
+          'assets/img/products/grey_4_side.jpg'
+        ];
+      } else if (color === 'charcoal') {
+        presets = [
+          'assets/img/products/charcoal_1_model.jpg',
+          'assets/img/products/charcoal_2_front.jpg',
+          'assets/img/products/charcoal_3_detail.jpg',
+          'assets/img/products/charcoal_4_side.jpg'
+        ];
+      }
+      setGalleryImages(presets);
+      showToast(`تم تعيين الـ 4 صور الجاهزة للون ${color}!`);
+    }
+
+    // Product Image Optimizer & Server Upload (MongoDB persisted)
+    function handleDeviceImageUpload(fileInput, slotIndex) {
       const file = fileInput.files[0];
       if (!file) return;
 
       const reader = new FileReader();
-      reader.onload = async function(e) {
-        const base64Data = e.target.result;
-        try {
-          const res = await fetch('/api/upload', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              filename: file.name,
-              data: base64Data
-            })
-          });
-          const json = await res.json();
-          if (json.ok && json.url) {
-            document.getElementById(targetInputId).value = json.url;
-            document.getElementById(previewImgId).src = json.url;
-            showToast('تم رفع الصورة بنجاح!');
+      reader.onload = function(e) {
+        const rawData = e.target.result;
+        const img = new Image();
+        img.onload = async function() {
+          let width = img.width;
+          let height = img.height;
+          const maxDim = 1080;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
           }
-        } catch (err) {
-          alert('تعذر رفع الصورة عبر السيرفر، يمكنك إدخال الرابط يدوياً');
-        }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const optimizedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+
+          const input = document.getElementById(`gallery-slot-${slotIndex}`);
+          const preview = document.getElementById(`slot-preview-${slotIndex}`);
+          if (preview) preview.src = optimizedDataUrl;
+
+          try {
+            const r = await fetch('/api/upload', {
+              method: 'POST',
+              headers: authHeaders({ 'Content-Type': 'application/json' }),
+              body: JSON.stringify({
+                type: 'product',
+                filename: file.name.replace(/\.[^/.]+$/, "") + ".jpg",
+                image: optimizedDataUrl
+              })
+            });
+            const json = await r.json();
+            if (r.ok && json && json.success && json.url) {
+              if (input) input.value = json.url;
+              if (preview) preview.src = json.url;
+              currentGalleryImages[slotIndex] = json.url;
+              showToast(`تم رفع الصورة رقم ${slotIndex + 1} على السيرفر ✓`);
+              return;
+            }
+          } catch (err) {}
+          showToast('تعذر رفع الصورة للسيرفر');
+        };
+        img.src = rawData;
       };
       reader.readAsDataURL(file);
     }
@@ -1148,10 +2044,32 @@
       }, 3500);
     }
 
-    // Auto-check auth on load
-    if (sessionStorage.getItem('reign_admin_auth') === 'true') {
-      showDashboard();
-    }
+    // Verify existing Bearer token on page load
+    (async function checkAdminSession() {
+      const token = getAdminToken();
+      if (!token) return;
+      try {
+        const res = await fetch('/api/admin/verify', { headers: authHeaders() });
+        const json = await res.json();
+        if (json && json.authenticated) {
+          showDashboard();
+        } else {
+          sessionStorage.removeItem('reign_admin_token');
+          sessionStorage.removeItem('reign_admin_auth');
+        }
+      } catch (e) {}
+    })();
   </script>
+
+  <!-- Receipt Screenshot Lightbox Modal -->
+  <div id="admin-lightbox-modal" onclick="if(event.target===this) closeReceiptLightbox()" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.88); backdrop-filter:blur(6px); z-index:9999; align-items:center; justify-content:center; padding:20px;">
+    <div style="background:#111114; border:1px solid rgba(255,255,255,0.16); border-radius:16px; max-width:92vw; max-height:92vh; padding:16px; display:flex; flex-direction:column; align-items:center; gap:12px;">
+      <div style="width:100%; display:flex; justify-content:space-between; align-items:center; gap:16px;">
+        <strong id="lightbox-caption" style="color:#fff; font-size:0.95rem;">صورة إيصال التحويل</strong>
+        <button type="button" class="btn btn-dark" onclick="closeReceiptLightbox()">✕ إغلاق</button>
+      </div>
+      <img id="lightbox-img" src="" alt="إيصال التحويل" style="max-width:85vw; max-height:76vh; border-radius:10px; object-fit:contain;">
+    </div>
+  </div>
 </body>
 </html>

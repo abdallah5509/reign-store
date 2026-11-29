@@ -1,14 +1,29 @@
-# Binaries & Tools
+# Environment & Secrets
+.env
+.env.*
+data/telegram.json
+deploy.bat
+
+# Dependencies
+node_modules/
+
+# Runtime Customer Data, Orders & Receipts (persisted in MongoDB)
+data/orders.json
+data/analytics.json
+assets/img/uploads/
+assets/img/receipts/
+
+# Build Artifacts, Local Tooling & Logs
+dist/
+.wrangler/
 .tools/
+.ignore
+reign_store_deploy.zip
 cloudflared.exe
 *.exe
-
-# Python
 __pycache__/
 *.py[cod]
 *$py.class
 *.log
-
-# OS
 .DS_Store
 Thumbs.db
