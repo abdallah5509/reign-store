@@ -987,6 +987,20 @@
   </div>
 
   <script>
+    const REIGN_API_ORIGIN = (typeof window !== 'undefined' && window.location && window.location.hostname.endsWith('github.io'))
+      ? 'https://reignpants.pages.dev'
+      : '';
+    (function patchGitHubPagesFetch() {
+      if (!REIGN_API_ORIGIN || typeof window === 'undefined' || window.__reignFetchPatched) return;
+      window.__reignFetchPatched = true;
+      const origFetch = window.fetch.bind(window);
+      window.fetch = function(input, init) {
+        if (typeof input === 'string' && (input.startsWith('/api/') || input.startsWith('/assets/img/receipts/') || input.startsWith('/assets/img/uploads/'))) {
+          return origFetch(REIGN_API_ORIGIN + input, init);
+        }
+        return origFetch(input, init);
+      };
+    })();
     let productsList = [];
     let currentSettings = {};
     let adminOrders = [];
@@ -1423,7 +1437,10 @@
       let modal = document.getElementById('admin-lightbox-modal');
       if (!modal) return;
       const cleanSrc = imgSrc.startsWith('/') || imgSrc.startsWith('http') || imgSrc.startsWith('data:') ? imgSrc : '/' + imgSrc;
-      document.getElementById('lightbox-img').src = cleanSrc;
+      const resolvedSrc = (cleanSrc.startsWith('/assets/img/receipts/') || cleanSrc.startsWith('/assets/img/uploads/')) && REIGN_API_ORIGIN
+        ? (REIGN_API_ORIGIN + cleanSrc)
+        : cleanSrc;
+      document.getElementById('lightbox-img').src = resolvedSrc;
       document.getElementById('lightbox-caption').textContent = `صورة إيصال التحويل — طلب #${orderId}`;
       modal.style.display = 'flex';
     };

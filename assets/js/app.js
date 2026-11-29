@@ -1,4 +1,18 @@
 // REIGN Store Application Logic
+const REIGN_API_ORIGIN = (typeof window !== 'undefined' && window.location && window.location.hostname.endsWith('github.io'))
+  ? 'https://reignpants.pages.dev'
+  : '';
+(function patchGitHubPagesFetch() {
+  if (!REIGN_API_ORIGIN || typeof window === 'undefined' || window.__reignFetchPatched) return;
+  window.__reignFetchPatched = true;
+  const origFetch = window.fetch.bind(window);
+  window.fetch = function(input, init) {
+    if (typeof input === 'string' && (input.startsWith('/api/') || input.startsWith('/assets/img/receipts/') || input.startsWith('/assets/img/uploads/'))) {
+      return origFetch(REIGN_API_ORIGIN + input, init);
+    }
+    return origFetch(input, init);
+  };
+})();
 let productsData = [];
 let storeSettings = {
   storeName: "REIGN",

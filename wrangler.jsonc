@@ -1,0 +1,13 @@
+{
+  "$schema": "./.tools/wrangler-cli/node_modules/wrangler/config-schema.json",
+  "name": "reignpants",
+  "compatibility_date": "2026-11-29",
+  "pages_build_output_dir": "dist",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "reign-db",
+      "database_id": "c9fb8e1f-954e-4cbd-9f2b-0737fe3d2fce"
+    }
+  ]
+}

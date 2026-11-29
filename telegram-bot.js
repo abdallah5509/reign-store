@@ -790,6 +790,12 @@ function createReignTelegramBot(deps) {
         if (err.name === "AbortError" || !pollActive || myGen !== pollGeneration) {
           return;
         }
+        if (err.statusCode === 409) {
+          runtimeState.lastError = "";
+          console.log("ℹ️ Telegram Webhook active in production; pausing local polling.");
+          stopPolling();
+          return;
+        }
         runtimeState.lastError = err.message || "Polling error";
         runtimeState.lastCheckedAt = new Date().toISOString();
         console.error("[Telegram] Poll error:", err.message);
