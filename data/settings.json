@@ -13,6 +13,21 @@
     "upper_egypt": 85
   },
   "announcement": "شحن سريع لجميع محافظات مصر · معاينة وقياس قبل الاستلام 👑",
+  "catalogTitle": "تشكيلة REIGN",
+  "categories": [
+    {
+      "id": "wide-leg",
+      "label": "وايد ليج (Wide-Leg)"
+    },
+    {
+      "id": "cargo",
+      "label": "كارجو (Cargo)"
+    },
+    {
+      "id": "track",
+      "label": "تراك بانتس (Track)"
+    }
+  ],
   "heroBadge": "THE SIGNATURE DROP · 3 COLORWAYS",
   "heroSlides": [
     {

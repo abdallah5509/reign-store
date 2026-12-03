@@ -678,12 +678,14 @@ body.dark-theme .hero-slogan-ar,
 
 .category-tabs {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
   background: var(--bg-card);
   padding: 6px;
   border-radius: var(--radius-full);
   border: 1px solid var(--border-color);
+  max-width: 100%;
 }
 
 .category-tab {

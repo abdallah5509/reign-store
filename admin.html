@@ -618,6 +618,57 @@
       line-height: 1.2;
     }
 
+    /* Collection Categories Admin Rows */
+    .cat-admin-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .cat-admin-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      gap: 12px;
+      align-items: center;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .cat-admin-order {
+      min-width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-color);
+      color: #fff;
+      font-size: 0.8rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cat-admin-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .cat-admin-badge-id {
+      font-family: monospace;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-color);
+      padding: 4px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
     /* Toast */
     #admin-toast {
       position: fixed;
@@ -649,6 +700,9 @@
       }
       .hero-admin-actions {
         justify-content: flex-start;
+      }
+      .cat-admin-row {
+        grid-template-columns: minmax(0, 1fr);
       }
       .dash-header {
         flex-direction: column;
@@ -795,6 +849,47 @@
 
       <div id="admin-orders-list" style="display:flex; flex-direction:column; gap:14px;">
         <div style="text-align:center; padding:32px; color:var(--text-secondary);">جاري تحميل الطلبات من قاعدة البيانات...</div>
+      </div>
+    </section>
+
+    <!-- Collection Categories Management Section -->
+    <section class="section-card" id="catalog-categories-section">
+      <div class="section-header" style="flex-wrap:wrap; gap:12px;">
+        <div>
+          <h2 class="section-title">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg>
+            إدارة أقسام الكوليكشن وعنوان التشكيلة
+          </h2>
+          <p style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 4px;">
+            عدّل عنوان الكوليكشن، وأضف خانات جديدة أو احذف ورتّب الأقسام بجانب "الكل" — وستظهر هذه الخانات تلقائياً عند إضافة أو تعديل أي منتج.
+          </p>
+        </div>
+        <button type="button" class="btn btn-dark" onclick="addCatalogCategoryItem()">
+          ➕ إضافة خانة / قسم جديد
+        </button>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:end; margin-bottom:14px;">
+        <div class="form-group" style="flex:1; min-width:240px; max-width:440px; margin-bottom:0;">
+          <label for="setting-catalog-title">🏷️ عنوان الكوليكشن بالصفحة الرئيسية:</label>
+          <input type="text" id="setting-catalog-title" class="form-control" placeholder="تشكيلة REIGN" maxlength="80">
+        </div>
+        <div style="padding:10px 14px; border-radius:10px; background:rgba(255,255,255,0.04); border:1px solid var(--border-color); font-size:0.8rem; color:var(--text-secondary);">
+          📌 تبويب <strong style="color:#fff;">"الكل"</strong> يظهر دائماً تلقائياً كأول خانة لعرض جميع المنتجات
+        </div>
+      </div>
+
+      <div class="cat-admin-list" id="admin-categories-list">
+        <!-- Rendered by JS -->
+      </div>
+
+      <div style="margin-top: 18px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-white" id="save-categories-btn" onclick="saveCatalogCategoriesSettings()">
+          💾 حفظ أقسام الكوليكشن وتطبيقها فوراً ✓
+        </button>
+        <button type="button" class="btn btn-dark" onclick="resetCatalogCategoriesToDefault()">
+          ↺ استرجاع الأقسام الافتراضية
+        </button>
       </div>
     </section>
 
@@ -1073,12 +1168,11 @@
 
           <!-- Category -->
           <div class="form-group">
-            <label>القسم:</label>
-            <select id="edit-category" class="form-control">
-              <option value="wide-leg">وايد ليج (Wide-Leg)</option>
-              <option value="cargo">كارجو (Cargo)</option>
-              <option value="track">تراك بانتس (Track)</option>
+            <label for="edit-category">القسم / الخانة في الكوليكشن *:</label>
+            <select id="edit-category" class="form-control" required>
+              <!-- Populated dynamically from managed categories -->
             </select>
+            <small style="color: var(--text-muted); font-size: 0.74rem; display:block; margin-top:4px;">حدد الخانة التي ينتمي لها المنتج في التشكيلة</small>
           </div>
 
           <!-- Sizes -->
@@ -1248,6 +1342,7 @@
       }
       productsList = baseList;
       renderProducts();
+      if (typeof renderAdminCategories === 'function') renderAdminCategories();
     }
 
     async function resetToOfficialProducts() {
@@ -1291,7 +1386,12 @@
             </div>
 
             <div class="admin-prod-body">
-              <h3 class="admin-prod-title">${p.name_ar || p.name}</h3>
+              <h3 class="admin-prod-title">${escapeHtml(p.name_ar || p.name)}</h3>
+              <div style="margin-bottom:8px;">
+                <span style="display:inline-block; font-size:0.74rem; padding:2px 9px; border-radius:999px; background:rgba(255,255,255,0.06); border:1px solid var(--border-color); color:var(--text-secondary);">
+                  القسم: <strong style="color:#fff;">${escapeHtml(getCategoryLabel(p.category))}</strong>
+                </span>
+              </div>
               
               <div class="admin-prod-price-row">
                 <span class="current-price">${p.price} ج.م</span>
@@ -1571,6 +1671,14 @@
       if (modal) modal.style.display = 'none';
     };
 
+    const DEFAULT_CATALOG_TITLE = 'تشكيلة REIGN';
+    const DEFAULT_CATEGORIES = [
+      { id: 'wide-leg', label: 'وايد ليج (Wide-Leg)' },
+      { id: 'cargo', label: 'كارجو (Cargo)' },
+      { id: 'track', label: 'تراك بانتس (Track)' }
+    ];
+    let categoriesState = DEFAULT_CATEGORIES.map(c => ({ ...c }));
+
     const DEFAULT_HERO_BADGE = 'THE SIGNATURE DROP · 3 COLORWAYS';
     const DEFAULT_HERO_SLIDES = [
       { image: 'assets/img/hero/hero_slide_grey.jpg', label: 'HEATHER GREY · رمادي فاتح' },
@@ -1578,6 +1686,194 @@
       { image: 'assets/img/hero/hero_slide_black.jpg', label: 'ONYX BLACK · أسود فاحم' }
     ];
     let heroSlidesState = DEFAULT_HERO_SLIDES.map(s => ({ ...s }));
+
+    function getCategoryLabel(catId) {
+      const clean = String(catId || '').trim();
+      if (!clean) return 'غير محدد';
+      if (clean === 'general') return 'عام (الكل)';
+      const found = categoriesState.find(c => c.id === clean) || DEFAULT_CATEGORIES.find(c => c.id === clean);
+      return found ? found.label : clean;
+    }
+
+    function generateCategoryId(label, excludeIdx = -1) {
+      const latin = String(label || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 32);
+      const used = new Set(['all']);
+      categoriesState.forEach((c, idx) => {
+        if (idx !== excludeIdx && c && c.id) used.add(c.id);
+      });
+      const base = latin || `cat-${Date.now().toString(36).slice(-5)}`;
+      let candidate = base;
+      let n = 2;
+      while (used.has(candidate)) {
+        candidate = `${base}-${n++}`;
+      }
+      return candidate;
+    }
+
+    function renderAdminCategories() {
+      const container = document.getElementById('admin-categories-list');
+      if (!container) return;
+
+      if (!categoriesState.length) {
+        container.innerHTML = `<div style="text-align:center; padding:20px; color:var(--text-secondary); border:1px dashed var(--border-color); border-radius:12px;">لا توجد خانات إضافية بجانب "الكل" — اضغط "➕ إضافة خانة / قسم جديد" لإضافة قسم.</div>`;
+        return;
+      }
+
+      const countByCat = new Map();
+      (productsList || []).forEach(p => {
+        const key = String((p && p.category) || '').trim();
+        if (key) countByCat.set(key, (countByCat.get(key) || 0) + 1);
+      });
+
+      container.innerHTML = categoriesState.map((cat, idx) => {
+        const prodCount = countByCat.get(cat.id) || 0;
+        return `
+          <div class="cat-admin-row" data-cat-index="${idx}">
+            <span class="cat-admin-order">#${idx + 1}</span>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="cat-label-${idx}" style="margin-bottom:4px; font-size:0.78rem;">اسم القسم في المتجر:</label>
+              <input type="text" id="cat-label-${idx}" class="form-control" placeholder="مثال: كارجو (Cargo) أو هوديز" maxlength="60" value="${escapeHtml(cat.label)}" oninput="updateCatalogCategoryLabel(${idx}, this.value)">
+            </div>
+            <div class="cat-admin-meta">
+              <span class="cat-admin-badge-id" title="معرف القسم الداخلي">${escapeHtml(cat.id)}</span>
+              <span style="font-size:0.76rem; padding:4px 9px; border-radius:999px; background:rgba(34,197,94,0.12); color:${prodCount ? '#4ade80' : 'var(--text-secondary)'}; border:1px solid ${prodCount ? 'rgba(34,197,94,0.32)' : 'var(--border-color)'}; white-space:nowrap;">
+                ${prodCount} منتج
+              </span>
+            </div>
+            <div class="hero-admin-actions">
+              <button type="button" class="btn btn-dark btn-icon-mini" title="تحريك لأعلى" onclick="moveCatalogCategoryItem(${idx}, -1)" ${idx === 0 ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>⬆️</button>
+              <button type="button" class="btn btn-dark btn-icon-mini" title="تحريك لأسفل" onclick="moveCatalogCategoryItem(${idx}, 1)" ${idx === categoriesState.length - 1 ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''}>⬇️</button>
+              <button type="button" class="btn btn-dark btn-icon-mini" style="color:#ef4444; border-color:rgba(239,68,68,0.35);" title="حذف القسم" onclick="removeCatalogCategoryItem(${idx})">🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.updateCatalogCategoryLabel = function(idx, value) {
+      if (!categoriesState[idx]) return;
+      categoriesState[idx].label = String(value || '');
+    };
+
+    window.addCatalogCategoryItem = function() {
+      if (categoriesState.length >= 20) {
+        showToast('الحد الأقصى 20 قسم في التشكيلة');
+        return;
+      }
+      categoriesState.push({
+        id: generateCategoryId('', categoriesState.length),
+        label: ''
+      });
+      renderAdminCategories();
+      const inp = document.getElementById(`cat-label-${categoriesState.length - 1}`);
+      if (inp) inp.focus();
+    };
+
+    window.moveCatalogCategoryItem = function(idx, delta) {
+      const target = idx + delta;
+      if (target < 0 || target >= categoriesState.length) return;
+      const moved = categoriesState.splice(idx, 1)[0];
+      categoriesState.splice(target, 0, moved);
+      renderAdminCategories();
+    };
+
+    window.removeCatalogCategoryItem = function(idx) {
+      const target = categoriesState[idx];
+      if (!target) return;
+      const count = (productsList || []).filter(p => p && p.category === target.id).length;
+      if (count > 0 && !confirm(`يوجد ${count} منتجات مرتبطة بقسم "${target.label || target.id}". عند حذف القسم ستظل المنتجات ظاهرة تحت تبويب "الكل" ويمكنك نقل تصنيفها لاحقاً من تعديل المنتج. متابعة الحذف؟`)) {
+        return;
+      }
+      categoriesState.splice(idx, 1);
+      renderAdminCategories();
+    };
+
+    window.resetCatalogCategoriesToDefault = function() {
+      categoriesState = DEFAULT_CATEGORIES.map(c => ({ ...c }));
+      const titleEl = document.getElementById('setting-catalog-title');
+      if (titleEl) titleEl.value = DEFAULT_CATALOG_TITLE;
+      renderAdminCategories();
+      showToast('تمت استعادة الأقسام الافتراضية — اضغط "حفظ أقسام الكوليكشن" لتطبيقها');
+    };
+
+    async function saveCatalogCategoriesSettings() {
+      const validCats = [];
+      for (let i = 0; i < categoriesState.length; i++) {
+        const item = categoriesState[i];
+        const label = String((item && item.label) || '').trim().slice(0, 60);
+        if (!label) continue;
+        let id = String((item && item.id) || '').trim();
+        if (!id || id === 'all' || validCats.some(c => c.id === id)) {
+          id = generateCategoryId(label, i);
+        }
+        validCats.push({ id, label });
+      }
+
+      if (categoriesState.some(c => !String((c && c.label) || '').trim()) && validCats.length < categoriesState.length) {
+        showToast('اكتب اسم كل قسم جديد أو احذف الخانة الفارغة قبل الحفظ');
+        return;
+      }
+
+      const titleEl = document.getElementById('setting-catalog-title');
+      const catalogTitle = (titleEl && titleEl.value.trim()) ? titleEl.value.trim().slice(0, 80) : DEFAULT_CATALOG_TITLE;
+
+      const saved = await persistStoreSettings(
+        {
+          ...currentSettings,
+          catalogTitle,
+          categories: validCats
+        },
+        document.getElementById('save-categories-btn'),
+        '💾 حفظ أقسام الكوليكشن وتطبيقها فوراً ✓',
+        'تم حفظ أقسام الكوليكشن وعنوان التشكيلة بنجاح ✓'
+      );
+
+      if (saved) {
+        categoriesState = Array.isArray(saved.categories)
+          ? saved.categories.map(c => ({ id: String(c.id || ''), label: String(c.label || '') }))
+          : [];
+        if (titleEl) titleEl.value = saved.catalogTitle || catalogTitle;
+        renderAdminCategories();
+        renderProducts();
+      }
+    }
+
+    function populateCategorySelect(selectedCatId, isNewProduct = false) {
+      const selectEl = document.getElementById('edit-category');
+      if (!selectEl) return;
+
+      const list = Array.isArray(categoriesState) ? categoriesState : [];
+      const optionsHtml = [];
+
+      if (isNewProduct) {
+        if (list.length > 0) {
+          optionsHtml.push(`<option value="" disabled selected>-- اختر القسم (الخانة) التابع لها المنتج --</option>`);
+        } else {
+          optionsHtml.push(`<option value="general" selected>عام (يظهر في تبويب الكل)</option>`);
+        }
+      }
+
+      list.forEach(cat => {
+        optionsHtml.push(`<option value="${escapeHtml(cat.id)}">${escapeHtml(cat.label)}</option>`);
+      });
+
+      const cleanSelected = String(selectedCatId || '').trim();
+      if (!isNewProduct && cleanSelected && !list.some(c => c.id === cleanSelected)) {
+        const fallbackLabel = cleanSelected === 'general' ? 'عام (الكل)' : `${cleanSelected} (قسم سابق)`;
+        optionsHtml.push(`<option value="${escapeHtml(cleanSelected)}">${escapeHtml(fallbackLabel)}</option>`);
+      }
+
+      selectEl.innerHTML = optionsHtml.join('');
+      if (!isNewProduct && cleanSelected) {
+        selectEl.value = cleanSelected;
+      } else if (!isNewProduct && list.length) {
+        selectEl.value = list[0].id;
+      }
+    }
 
     function resolveAdminAssetUrl(src) {
       const clean = String(src || '').trim();
@@ -1625,7 +1921,16 @@
       setVal('setting-ship-delta', rates.alex_delta ?? 70);
       setVal('setting-ship-upper', rates.upper_egypt ?? 85);
       setVal('setting-announcement', s.announcement || '');
+      setVal('setting-catalog-title', (s && s.catalogTitle) || DEFAULT_CATALOG_TITLE);
       setVal('setting-hero-badge', s && s.heroBadge !== undefined ? s.heroBadge : DEFAULT_HERO_BADGE);
+
+      const incomingCats = s && Array.isArray(s.categories) ? s.categories : DEFAULT_CATEGORIES;
+      categoriesState = incomingCats.map(item => ({
+        id: String((item && item.id) || '').trim(),
+        label: String((item && item.label) || '').trim()
+      })).filter(c => c.id && c.label);
+      renderAdminCategories();
+      renderProducts();
 
       const incomingSlides = s && Array.isArray(s.heroSlides) && s.heroSlides.length ? s.heroSlides : DEFAULT_HERO_SLIDES;
       heroSlidesState = incomingSlides.map(item => ({
@@ -2061,7 +2366,7 @@
       setGalleryImages(pImages);
 
       document.getElementById('edit-badge').value = p.badge || '';
-      document.getElementById('edit-category').value = p.category || 'wide-leg';
+      populateCategorySelect(p.category || (categoriesState[0]?.id || 'wide-leg'), false);
       document.getElementById('edit-sizes').value = (p.sizes || ['M, L', 'XL, XXL']).join(' | ');
 
       const currentStock = (p.stock !== undefined) ? Number(p.stock) : 50;
@@ -2089,7 +2394,7 @@
         'assets/img/products/black_4_side.png'
       ]);
       document.getElementById('edit-badge').value = 'جديد';
-      document.getElementById('edit-category').value = 'wide-leg';
+      populateCategorySelect('', true);
       document.getElementById('edit-sizes').value = 'M, L | XL, XXL';
       document.getElementById('edit-stock').value = 50;
       updateStockPreview();
@@ -2131,6 +2436,13 @@
       const sizesRaw = document.getElementById('edit-sizes').value;
       const sizes = sizesRaw.split('|').map(s => s.trim()).filter(Boolean);
 
+      const selectedCategory = document.getElementById('edit-category').value.trim();
+      if (!selectedCategory) {
+        showToast('من فضلك اختر القسم (الخانة) التابع له المنتج في التشكيلة');
+        document.getElementById('edit-category').focus();
+        return;
+      }
+
       const galleryImgs = [];
       document.querySelectorAll('.gallery-slot-input').forEach(inp => {
         const v = inp.value.trim();
@@ -2156,7 +2468,7 @@
         hover_image: imgHover,
         images: galleryImgs.length ? galleryImgs : [imgMain, imgHover],
         badge: document.getElementById('edit-badge').value.trim(),
-        category: document.getElementById('edit-category').value,
+        category: selectedCategory,
         sizes: sizes.length ? sizes : ['M, L', 'XL, XXL']
       };
 

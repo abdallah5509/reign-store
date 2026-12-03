@@ -157,6 +157,49 @@ function writeJsonFile(filePath, data) {
   }
 }
 
+const DEFAULT_CATALOG_TITLE = "تشكيلة REIGN";
+const DEFAULT_CATEGORIES = [
+  { id: "wide-leg", label: "وايد ليج (Wide-Leg)" },
+  { id: "cargo", label: "كارجو (Cargo)" },
+  { id: "track", label: "تراك بانتس (Track)" }
+];
+
+function sanitizeCategories(raw) {
+  if (!Array.isArray(raw)) {
+    return DEFAULT_CATEGORIES.map((c) => ({ ...c }));
+  }
+  const cleaned = [];
+  const seen = new Set(["all"]);
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i];
+    if (!item || typeof item !== "object") continue;
+    const label = String(item.label || "").trim().slice(0, 60);
+    if (!label) continue;
+    let id = String(item.id || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9\-_]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40);
+    if (!id || seen.has(id)) {
+      const latin = label
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 32);
+      const baseSlug = latin || `cat-${i + 1}`;
+      let candidate = baseSlug;
+      let n = 2;
+      while (seen.has(candidate)) candidate = `${baseSlug}-${n++}`;
+      id = candidate;
+    }
+    seen.add(id);
+    cleaned.push({ id, label });
+    if (cleaned.length >= 20) break;
+  }
+  return cleaned;
+}
+
 const DEFAULT_HERO_BADGE = "THE SIGNATURE DROP · 3 COLORWAYS";
 const DEFAULT_HERO_SLIDES = [
   { image: "assets/img/hero/hero_slide_grey.jpg", label: "HEATHER GREY · رمادي فاتح" },
@@ -198,6 +241,8 @@ function defaultSettings() {
       upper_egypt: 85
     },
     announcement: "شحن سريع لجميع محافظات مصر · معاينة وقياس قبل الاستلام 👑",
+    catalogTitle: DEFAULT_CATALOG_TITLE,
+    categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })),
     heroBadge: DEFAULT_HERO_BADGE,
     heroSlides: DEFAULT_HERO_SLIDES.map((s) => ({ ...s })),
     sizeGuide: {
@@ -229,6 +274,8 @@ function sanitizeSettings(raw) {
       upper_egypt: Math.max(0, Number(rates.upper_egypt ?? base.shippingRates.upper_egypt) || 0)
     },
     announcement: typeof src.announcement === "string" ? src.announcement.trim() : base.announcement,
+    catalogTitle: typeof src.catalogTitle === "string" && src.catalogTitle.trim() ? src.catalogTitle.trim().slice(0, 80) : base.catalogTitle,
+    categories: sanitizeCategories(src.categories),
     heroBadge: src.heroBadge !== undefined ? String(src.heroBadge).trim().slice(0, 100) : base.heroBadge,
     heroSlides: sanitizeHeroSlides(src.heroSlides),
     sizeGuide: src.sizeGuide && typeof src.sizeGuide === "object" ? src.sizeGuide : base.sizeGuide

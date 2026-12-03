@@ -36,6 +36,12 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+const DEFAULT_CATALOG_TITLE = "تشكيلة REIGN";
+const DEFAULT_CATEGORIES = [
+  { id: "wide-leg", label: "وايد ليج (Wide-Leg)" },
+  { id: "cargo", label: "كارجو (Cargo)" },
+  { id: "track", label: "تراك بانتس (Track)" }
+];
 const DEFAULT_HERO_BADGE = "THE SIGNATURE DROP · 3 COLORWAYS";
 const DEFAULT_HERO_SLIDES = [
   { image: "assets/img/hero/hero_slide_grey.jpg", label: "HEATHER GREY · رمادي فاتح" },
@@ -59,6 +65,8 @@ let storeSettings = {
     upper_egypt: 85
   },
   announcement: "شحن سريع لجميع محافظات مصر · معاينة وقياس قبل الاستلام 👑",
+  catalogTitle: DEFAULT_CATALOG_TITLE,
+  categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })),
   heroBadge: DEFAULT_HERO_BADGE,
   heroSlides: DEFAULT_HERO_SLIDES.map((s) => ({ ...s }))
 };
@@ -461,10 +469,65 @@ async function loadSettings() {
   }
 }
 
+let renderedCategoriesKey = '';
+
+function renderDynamicCategories(categoriesInput) {
+  const tabsContainer = document.getElementById('category-tabs') || document.querySelector('.category-tabs');
+  if (!tabsContainer) return;
+
+  const list = Array.isArray(categoriesInput)
+    ? categoriesInput
+        .filter((c) => c && typeof c === 'object' && String(c.id || '').trim() && String(c.label || '').trim())
+        .map((c) => ({
+          id: String(c.id).trim(),
+          label: String(c.label).trim()
+        }))
+        .filter((c) => c.id !== 'all')
+    : DEFAULT_CATEGORIES.map((c) => ({ ...c }));
+
+  if (!renderedCategoriesKey) {
+    const initialCats = Array.from(tabsContainer.querySelectorAll('.category-tab'))
+      .map((btn) => ({
+        id: String(btn.getAttribute('data-category') || '').trim(),
+        label: String(btn.textContent || '').trim()
+      }))
+      .filter((c) => c.id && c.id !== 'all');
+    renderedCategoriesKey = JSON.stringify(initialCats);
+  }
+
+  const nextKey = JSON.stringify(list);
+  const categoryStillExists = currentCategory === 'all' || list.some((c) => c.id === currentCategory);
+  if (!categoryStillExists) {
+    currentCategory = 'all';
+    if (productsData.length) renderProducts();
+  }
+
+  if (renderedCategoriesKey === nextKey && tabsContainer.querySelectorAll('.category-tab').length === list.length + 1) {
+    return;
+  }
+  renderedCategoriesKey = nextKey;
+
+  const allActive = currentCategory === 'all' ? ' active' : '';
+  tabsContainer.innerHTML = [
+    `<button class="category-tab${allActive}" data-category="all">الكل</button>`,
+    ...list.map((c) => {
+      const isActive = currentCategory === c.id ? ' active' : '';
+      return `<button class="category-tab${isActive}" data-category="${escapeHtml(c.id)}">${escapeHtml(c.label)}</button>`;
+    })
+  ].join('');
+}
+
 function applyDynamicStoreSettings() {
   const annEl = document.getElementById('top-announcement-text');
   if (annEl && storeSettings.announcement) {
     annEl.textContent = storeSettings.announcement;
+  }
+  const catalogTitleEl = document.getElementById('catalog-section-title');
+  if (catalogTitleEl && storeSettings.catalogTitle) {
+    catalogTitleEl.textContent = storeSettings.catalogTitle;
+  }
+  if (Array.isArray(storeSettings.categories)) {
+    renderDynamicCategories(storeSettings.categories);
   }
   const badgeEl = document.getElementById('hero-card-badge') || document.querySelector('.hero-card-badge');
   if (badgeEl && storeSettings.heroBadge !== undefined) {
@@ -1174,16 +1237,19 @@ window.addCardToCart = function(productId) {
 
 // Setup Event Listeners
 function setupEventListeners() {
-  // Category tabs
-  const tabs = document.querySelectorAll('.category-tab');
-  tabs.forEach(tab => {
-    tab.addEventListener('click', () => {
-      tabs.forEach(t => t.classList.remove('active'));
+  // Category tabs (delegated for dynamic categories)
+  const tabsContainer = document.getElementById('category-tabs') || document.querySelector('.category-tabs');
+  if (tabsContainer && tabsContainer.dataset.tabsBound !== 'true') {
+    tabsContainer.dataset.tabsBound = 'true';
+    tabsContainer.addEventListener('click', (e) => {
+      const tab = e.target.closest('.category-tab');
+      if (!tab) return;
+      tabsContainer.querySelectorAll('.category-tab').forEach(t => t.classList.remove('active'));
       tab.classList.add('active');
-      currentCategory = tab.getAttribute('data-category');
+      currentCategory = tab.getAttribute('data-category') || 'all';
       renderProducts();
     });
-  });
+  }
 
   // Cart Drawer open/close
   const cartBtn = document.getElementById('nav-cart-btn');
