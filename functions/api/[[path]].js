@@ -1,11 +1,21 @@
 import {
   base64ToUint8Array,
-  createAdminToken,
-  getAdminPin,
-  isAdminRequest,
   randomHex,
   timingSafeEqualStr
 } from "../_lib/crypto.js";
+import {
+  corsHeaders,
+  createAdminSession,
+  getAdminSession,
+  logSecurity,
+  requestOriginAllowed,
+  revokeAdminSession,
+  securityHeaders,
+  sessionCookie,
+  validCsrfRequest,
+  verifyAdminPassword,
+  hitRateLimit
+} from "../_lib/security.js";
 import {
   checkRateLimit,
   clearRateLimit,
@@ -17,6 +27,7 @@ import {
   getAllOrders,
   getAnalytics,
   getOrderById,
+  getUploadByFilename,
   getProducts,
   getSettings,
   getTelegramConfig,
@@ -28,6 +39,7 @@ import {
   saveAnalytics,
   saveOrderRecord,
   saveProduct,
+  sanitizeProduct,
   saveSettings,
   saveTelegramConfig,
   saveUpload,
@@ -41,25 +53,24 @@ import {
   sendTestNotification
 } from "../_lib/telegram.js";
 
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
-};
-
-function sendJSON(status, data) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store, no-cache, must-revalidate",
-      ...CORS_HEADERS
-    }
-  });
-}
-
-async function parseJsonBody(request) {
-  const text = await request.text();
+async function parseJsonBody(request, maxBytes = 2 * 1024 * 1024) {
+  const length = Number(request.headers.get("Content-Length") || 0);
+  if (length > maxBytes) throw new Error("Request body too large");
+  if (!request.body) return {};
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) { await reader.cancel(); throw new Error("Request body too large"); }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   if (!text) return {};
   try {
     return JSON.parse(text);
@@ -69,28 +80,59 @@ async function parseJsonBody(request) {
 }
 
 function getClientIp(request) {
-  return (request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "unknown")
-    .split(",")[0]
-    .trim();
+  return (request.headers.get("CF-Connecting-IP") || "unknown").trim().slice(0, 80);
 }
 
 export async function onRequest(context) {
   const { request, env } = context;
   const db = env.DB;
   const method = request.method.toUpperCase();
+  const sendJSON = (status, data, extraHeaders = {}) => new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store, no-cache, must-revalidate",
+      ...securityHeaders(),
+      ...corsHeaders(request, env),
+      ...extraHeaders
+    }
+  });
+  const requireAdmin = async (write = method !== "GET") => {
+    const session = await getAdminSession(db, request);
+    if (!session || (write && !validCsrfRequest(request, session, env))) {
+      await logSecurity(env, "permission_denied", `${method} ${new URL(request.url).pathname}`);
+      return null;
+    }
+    return session;
+  };
 
   if (method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: CORS_HEADERS });
+    if (!requestOriginAllowed(request, env)) return new Response(null, { status: 403, headers: securityHeaders() });
+    return new Response(null, { status: 204, headers: { ...securityHeaders(), ...corsHeaders(request, env) } });
   }
 
   const parsedUrl = new URL(request.url);
-  const reqPath = decodeURIComponent(parsedUrl.pathname || "/");
+  let reqPath = "";
+  try { reqPath = decodeURIComponent(parsedUrl.pathname || "/"); }
+  catch { return sendJSON(400, { success: false, error: "Invalid request path" }); }
 
   try {
     if (!db) {
-      return sendJSON(500, { success: false, error: "D1 Database binding (DB) missing" });
+      return sendJSON(503, { success: false, error: "Service unavailable" });
     }
     await ensureSchema(db);
+
+    const requiresBrowserOrigin = method !== "GET" && reqPath !== "/api/telegram/webhook";
+    if ((request.headers.has("Origin") || requiresBrowserOrigin) && !requestOriginAllowed(request, env)) {
+      await logSecurity(env, "origin_denied", `${method} ${reqPath}`);
+      return sendJSON(403, { success: false, error: "Origin not allowed" });
+    }
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(method) && reqPath !== "/api/telegram/webhook" && !String(request.headers.get("Content-Type") || "").toLowerCase().startsWith("application/json")) {
+      return sendJSON(415, { success: false, error: "JSON content type is required" });
+    }
+    const ip = getClientIp(request);
+    const limit = await hitRateLimit(db, `rate:api:${ip}:${reqPath}`, reqPath === "/api/admin/login" ? 10 : 120, 60_000);
+    if (!limit.allowed) return sendJSON(429, { success: false, error: "Too many requests" }, { "Retry-After": String(limit.retryAfter) });
 
     // Health Check
     if (reqPath === "/api/health" && method === "GET") {
@@ -116,40 +158,50 @@ export async function onRequest(context) {
 
     // Admin Login
     if (reqPath === "/api/admin/login" && method === "POST") {
-      const expectedPin = getAdminPin(env);
-      if (!expectedPin) {
-        return sendJSON(500, { success: false, error: "ADMIN_PIN secret is not configured" });
+      const passwordHash = String(env.ADMIN_PASSWORD_HASH || "");
+      if (!passwordHash) {
+        return sendJSON(503, { success: false, error: "Admin password is not configured" });
       }
-      const ip = getClientIp(request);
       const rlKey = `login_attempts:${ip}`;
       const rl = await checkRateLimit(db, rlKey, 5, 15 * 60 * 1000);
       if (rl.locked) {
         return sendJSON(429, { success: false, error: `تم حظر المحاولات مؤقتاً. حاول بعد ${rl.minsLeft} دقيقة.` });
       }
 
-      const body = await parseJsonBody(request);
-      if (timingSafeEqualStr(String(body.pin || "").trim(), expectedPin)) {
+      const body = await parseJsonBody(request, 2048);
+      if (typeof body.password === "string" && await verifyAdminPassword(body.password, passwordHash)) {
         await clearRateLimit(db, rlKey);
-        const token = await createAdminToken(env);
-        return sendJSON(200, { success: true, token });
+        const session = await createAdminSession(db);
+        return sendJSON(200, { success: true, csrfToken: session.csrfToken }, {
+          "Set-Cookie": sessionCookie(request, env, session.token)
+        });
       }
       await recordRateFail(db, rlKey, 5, 15 * 60 * 1000);
+      await logSecurity(env, "failed_login", ip);
       return sendJSON(401, { success: false, error: "كود الدخول غير صحيح" });
     }
 
     if (reqPath === "/api/admin/verify" && method === "GET") {
-      return sendJSON(200, { authenticated: await isAdminRequest(request, env) });
+      const session = await getAdminSession(db, request);
+      return sendJSON(200, { authenticated: Boolean(session), csrfToken: session?.csrfToken || "" });
+    }
+
+    if (reqPath === "/api/admin/logout" && method === "POST") {
+      const session = await getAdminSession(db, request);
+      if (!session || !validCsrfRequest(request, session, env)) return sendJSON(401, { success: false, error: "Unauthorized" });
+      await revokeAdminSession(db, request);
+      return sendJSON(200, { success: true }, { "Set-Cookie": sessionCookie(request, env, "", 0) });
     }
 
     // Admin Telegram Configuration
     if (reqPath === "/api/admin/telegram" && method === "GET") {
-      if (!(await isAdminRequest(request, env))) return sendJSON(401, { success: false, error: "Unauthorized" });
+      if (!(await requireAdmin())) return sendJSON(401, { success: false, error: "Unauthorized" });
       const cfg = await getTelegramConfig(db, env);
       return sendJSON(200, { success: true, data: buildTelegramStatusSnapshot(cfg) });
     }
 
     if (reqPath === "/api/admin/telegram" && method === "PUT") {
-      if (!(await isAdminRequest(request, env))) return sendJSON(401, { success: false, error: "Unauthorized" });
+      if (!(await requireAdmin())) return sendJSON(401, { success: false, error: "Unauthorized" });
       const body = await parseJsonBody(request);
       const current = await getTelegramConfig(db, env);
 
@@ -218,7 +270,7 @@ export async function onRequest(context) {
     }
 
     if (reqPath === "/api/admin/telegram/test" && method === "POST") {
-      if (!(await isAdminRequest(request, env))) return sendJSON(401, { success: false, error: "Unauthorized" });
+      if (!(await requireAdmin())) return sendJSON(401, { success: false, error: "Unauthorized" });
       const body = await parseJsonBody(request);
       try {
         const result = await sendTestNotification(db, env, body.adminChatIds || null);
@@ -230,7 +282,7 @@ export async function onRequest(context) {
 
     // One-time / Admin-authenticated MongoDB -> D1 Snapshot Import
     if (reqPath === "/api/admin/migrate" && method === "POST") {
-      if (!(await isAdminRequest(request, env))) return sendJSON(401, { success: false, error: "Unauthorized" });
+      if (!(await requireAdmin())) return sendJSON(401, { success: false, error: "Unauthorized" });
       const body = await parseJsonBody(request);
       let imported = { products: 0, settings: false, orders: 0, analytics: false, uploads: 0, telegram: false };
 
@@ -302,7 +354,7 @@ export async function onRequest(context) {
     }
 
     if (reqPath === "/api/settings" && method === "PUT") {
-      if (!(await isAdminRequest(request, env))) return sendJSON(401, { success: false, error: "Unauthorized" });
+      if (!(await requireAdmin())) return sendJSON(401, { success: false, error: "Unauthorized" });
       const body = await parseJsonBody(request);
       const current = await getSettings(db);
       const merged = {
@@ -320,7 +372,7 @@ export async function onRequest(context) {
     }
 
     if (reqPath === "/api/products" && method === "POST") {
-      if (!(await isAdminRequest(request, env))) return sendJSON(401, { success: false, error: "Unauthorized" });
+      if (!(await requireAdmin())) return sendJSON(401, { success: false, error: "Unauthorized" });
       const body = await parseJsonBody(request);
       if (!body.name_ar && !body.name) {
         return sendJSON(400, { success: false, error: "اسم المنتج مطلوب" });
@@ -358,12 +410,14 @@ export async function onRequest(context) {
         has_discount: Boolean(oldPrice && oldPrice > price)
       };
 
-      await saveProduct(db, product);
-      return sendJSON(201, { success: true, data: product });
+      const cleanProduct = sanitizeProduct(product);
+      if (!cleanProduct) return sendJSON(400, { success: false, error: "بيانات المنتج غير صالحة" });
+      await saveProduct(db, cleanProduct);
+      return sendJSON(201, { success: true, data: cleanProduct });
     }
 
     if (reqPath.startsWith("/api/products/") && (method === "PUT" || method === "DELETE")) {
-      if (!(await isAdminRequest(request, env))) return sendJSON(401, { success: false, error: "Unauthorized" });
+      if (!(await requireAdmin())) return sendJSON(401, { success: false, error: "Unauthorized" });
       const prodId = reqPath.replace("/api/products/", "").trim();
       const existing = await getProducts(db);
       const curr = existing.find(p => p.id === prodId);
@@ -393,15 +447,17 @@ export async function onRequest(context) {
         hover_image: body.hover_image || (images && images[1]) || (images && images[0]) || curr.hover_image
       };
 
-      await saveProduct(db, updatedProd);
-      return sendJSON(200, { success: true, data: updatedProd });
+      const cleanProduct = sanitizeProduct(updatedProd);
+      if (!cleanProduct) return sendJSON(400, { success: false, error: "بيانات المنتج غير صالحة" });
+      await saveProduct(db, cleanProduct);
+      return sendJSON(200, { success: true, data: cleanProduct });
     }
 
     // Upload Image / Receipt
     if (reqPath === "/api/upload" && method === "POST") {
       const body = await parseJsonBody(request);
       const uploadType = body.type === "receipt" ? "receipt" : "product";
-      if (uploadType !== "receipt" && !(await isAdminRequest(request, env))) {
+      if (uploadType !== "receipt" && !(await requireAdmin())) {
         return sendJSON(401, { success: false, error: "Unauthorized" });
       }
 
@@ -417,8 +473,13 @@ export async function onRequest(context) {
       const mimeType = match[1].toLowerCase();
       const dataB64 = match[2];
       const bytes = base64ToUint8Array(dataB64);
-      if (bytes.byteLength > 1450 * 1024) {
-        return sendJSON(400, { success: false, error: "حجم الصورة كبير جداً بعد الضغط — اختر صورة أصغر" });
+      const signatureOk = mimeType.includes("png")
+        ? bytes.length >= 8 && [137, 80, 78, 71, 13, 10, 26, 10].every((value, i) => bytes[i] === value)
+        : mimeType.includes("webp")
+          ? bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP"
+          : bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+      if (bytes.byteLength > 1450 * 1024 || !signatureOk) {
+        return sendJSON(400, { success: false, error: "الصورة غير صالحة أو أكبر من الحد المسموح" });
       }
 
       const ext = mimeType.includes("png") ? "png" : mimeType.includes("webp") ? "webp" : "jpg";
@@ -446,6 +507,9 @@ export async function onRequest(context) {
       if (!customer || !customer.name || !customer.phone || !customer.governorate || !customer.address) {
         return sendJSON(400, { success: false, error: "من فضلك أكمل الاسم ورقم الهاتف والمحافظة والعنوان بالتفصيل" });
       }
+      if ([customer.name, customer.governorate, customer.city, customer.address, customer.notes].some((value) => String(value || "").length > 300)) {
+        return sendJSON(400, { success: false, error: "بيانات العميل أطول من الحد المسموح" });
+      }
 
       const cleanPhone = normalizeEgyptPhone(customer.phone);
       if (!isValidEgyptPhone(cleanPhone)) {
@@ -460,7 +524,7 @@ export async function onRequest(context) {
         }
       }
 
-      if (!Array.isArray(items) || items.length === 0) {
+      if (!Array.isArray(items) || items.length === 0 || items.length > 10 || items.some((item) => !item || typeof item !== "object" || Array.isArray(item))) {
         return sendJSON(400, { success: false, error: "السلة فارغة — أضف منتجاً واحداً على الأقل" });
       }
 
@@ -476,10 +540,13 @@ export async function onRequest(context) {
         if (!prod) {
           return sendJSON(400, { success: false, error: `المنتج غير متاح (${rawItem.productId})` });
         }
-        const qty = Math.max(1, parseInt(rawItem.quantity, 10) || 1);
+        const qty = Number(rawItem.quantity);
+        if (!Number.isInteger(qty) || qty < 1 || qty > 10) return sendJSON(400, { success: false, error: "الكمية المطلوبة غير صالحة" });
         requestedTotals.set(prod.id, (requestedTotals.get(prod.id) || 0) + qty);
 
         const size = String(rawItem.size || "L").trim();
+        const allowedSizes = Array.isArray(prod.sizes) ? prod.sizes.map((value) => String(value)) : [];
+        if (!allowedSizes.includes(size)) return sendJSON(400, { success: false, error: "المقاس المختار غير متاح لهذا المنتج" });
         const lineTotal = prod.price * qty;
         subtotal += lineTotal;
 
@@ -527,10 +594,12 @@ export async function onRequest(context) {
         resolvedChannel = transferChannel === "instapay" ? "instapay" : "vodafone_cash";
         resolvedPaymentMethod = resolvedChannel;
 
-        if (!receiptImage || typeof receiptImage !== "string" || !receiptImage.includes("assets/img/receipts/")) {
+        const receiptName = typeof receiptImage === "string" ? receiptImage.match(/^\/?assets\/img\/receipts\/([a-zA-Z0-9_.-]{1,120})$/)?.[1] : "";
+        const receiptRecord = receiptName ? await getUploadByFilename(db, receiptName) : null;
+        if (!receiptRecord || receiptRecord.type !== "receipt") {
           return sendJSON(400, { success: false, error: "يرجى إرفاق صورة إيصال التحويل لإتمام الطلب" });
         }
-        cleanReceipt = receiptImage.trim();
+        cleanReceipt = `assets/img/receipts/${receiptName}`;
 
         if (resolvedScope === "shipping_only") {
           paidAmountNow = shippingFee;
@@ -547,17 +616,7 @@ export async function onRequest(context) {
         return sendJSON(400, { success: false, error: stockErr.message });
       }
 
-      const existingOrders = await getAllOrders(db);
-      const usedIds = new Set(existingOrders.map(o => o.orderId));
-      let orderId = "";
-      for (let i = 0; i < 20; i++) {
-        const candidate = `REIGN-${Math.floor(1000 + Math.random() * 9000)}`;
-        if (!usedIds.has(candidate)) {
-          orderId = candidate;
-          break;
-        }
-      }
-      if (!orderId) orderId = `REIGN-${Date.now().toString().slice(-5)}`;
+      const orderId = `REIGN-${randomHex(12).toUpperCase()}`;
 
       const nowIso = new Date().toISOString();
       const orderRecord = {
@@ -580,7 +639,7 @@ export async function onRequest(context) {
         paymentMethod: resolvedPaymentMethod,
         paymentScope: resolvedScope,
         transferChannel: resolvedChannel,
-        transferSender: transferSender ? String(transferSender).trim() : "",
+        transferSender: transferSender ? String(transferSender).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 80) : "",
         paidAmountNow,
         codRemaining,
         receiptImage: cleanReceipt,
@@ -588,25 +647,31 @@ export async function onRequest(context) {
           instapayId: settings.paymentSettings.instapayId,
           walletNumber: settings.paymentSettings.walletNumber
         } : null,
-        status: "confirmed",
-        statusHistory: [{ status: "confirmed", timestamp: nowIso }],
+        paymentStatus: isTransfer ? "pending_verification" : "cod_due",
+        paymentVerified: false,
+        status: isTransfer ? "pending_payment" : "confirmed",
+        statusHistory: [{ status: isTransfer ? "pending_payment" : "confirmed", timestamp: nowIso }],
         createdAt: nowIso
       };
 
       await saveOrderRecord(db, orderRecord);
       context.waitUntil(notifyNewOrder(db, env, orderRecord).catch(() => {}));
-      return sendJSON(201, { success: true, data: orderRecord });
+      return sendJSON(201, { success: true, data: {
+        orderId, status: orderRecord.status, paymentStatus: orderRecord.paymentStatus,
+        paymentScope: resolvedScope, transferChannel: resolvedChannel,
+        paidAmountNow, codRemaining, shippingFee, total
+      } });
     }
 
     // List Orders (Admin)
     if (reqPath === "/api/orders" && method === "GET") {
-      if (!(await isAdminRequest(request, env))) return sendJSON(401, { success: false, error: "Unauthorized" });
+      if (!(await requireAdmin())) return sendJSON(401, { success: false, error: "Unauthorized" });
       return sendJSON(200, { success: true, data: await getAllOrders(db) });
     }
 
     // Update Order Status (Admin)
     if (reqPath.startsWith("/api/orders/") && reqPath.endsWith("/status") && method === "PUT") {
-      if (!(await isAdminRequest(request, env))) return sendJSON(401, { success: false, error: "Unauthorized" });
+      if (!(await requireAdmin())) return sendJSON(401, { success: false, error: "Unauthorized" });
       const orderId = reqPath.replace("/api/orders/", "").replace("/status", "").trim();
       const body = await parseJsonBody(request);
       const result = await updateOrderStatusById(db, orderId, body.status);
@@ -618,7 +683,7 @@ export async function onRequest(context) {
 
     // Delete Order (Admin)
     if (reqPath.startsWith("/api/orders/") && method === "DELETE") {
-      if (!(await isAdminRequest(request, env))) return sendJSON(401, { success: false, error: "Unauthorized" });
+      if (!(await requireAdmin())) return sendJSON(401, { success: false, error: "Unauthorized" });
       const orderId = reqPath.replace("/api/orders/", "").trim();
       const deleted = await deleteOrderById(db, orderId);
       if (!deleted) return sendJSON(404, { success: false, error: "الطلب غير موجود" });
@@ -629,7 +694,11 @@ export async function onRequest(context) {
     if (reqPath.startsWith("/api/orders/") && method === "GET") {
       const orderId = reqPath.replace("/api/orders/", "").trim();
       const order = await getOrderById(db, orderId);
-      if (!order) return sendJSON(404, { success: false, error: "لم يتم العثور على طلب بهذا الرقم" });
+      const suppliedPhone = normalizeEgyptPhone(parsedUrl.searchParams.get("phone") || "");
+      if (!order || !isValidEgyptPhone(suppliedPhone) || suppliedPhone !== order.customer?.phone) {
+        await logSecurity(env, "order_lookup_denied", ip);
+        return sendJSON(404, { success: false, error: "لم يتم العثور على طلب مطابق" });
+      }
 
       return sendJSON(200, {
         success: true,
@@ -639,12 +708,10 @@ export async function onRequest(context) {
           statusHistory: order.statusHistory || [],
           createdAt: order.createdAt,
           governorate: order.customer && order.customer.governorate,
-          items: order.items,
-          subtotal: order.subtotal,
           shippingFee: order.shippingFee,
           total: order.total,
-          paymentMethod: order.paymentMethod,
           paymentScope: order.paymentScope,
+          paymentStatus: order.paymentStatus,
           paidAmountNow: order.paidAmountNow,
           codRemaining: order.codRemaining
         }
@@ -653,12 +720,13 @@ export async function onRequest(context) {
 
     // Admin Dashboard Stats
     if (reqPath === "/api/stats" && method === "GET") {
-      if (!(await isAdminRequest(request, env))) return sendJSON(401, { success: false, error: "Unauthorized" });
+      if (!(await requireAdmin())) return sendJSON(401, { success: false, error: "Unauthorized" });
       return sendJSON(200, { success: true, data: await computeDashboardStats(db) });
     }
 
     // Analytics
     if (reqPath === "/api/analytics" && method === "GET") {
+      if (!(await requireAdmin(false))) return sendJSON(401, { success: false, error: "Unauthorized" });
       return sendJSON(200, await getAnalytics(db));
     }
 
@@ -700,7 +768,10 @@ export async function onRequest(context) {
 
     return sendJSON(404, { success: false, error: "Not Found" });
   } catch (err) {
-    console.error("Edge API error:", err.message);
-    return sendJSON(500, { success: false, error: err.message || "Internal Server Error" });
+    console.error("Edge API error:", err?.stack || err);
+    return sendJSON(err?.message === "Invalid JSON body" ? 400 : err?.message === "Request body too large" ? 413 : 500, {
+      success: false,
+      error: err?.message === "Invalid JSON body" ? "Invalid request body" : err?.message === "Request body too large" ? "Request body too large" : "Internal Server Error"
+    });
   }
 }

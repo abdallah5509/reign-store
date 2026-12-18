@@ -29,10 +29,17 @@ const { createReignTelegramBot, normalizeChatIds } = require("./telegram-bot");
 })();
 
 let MongoClient = null;
+let bcrypt = null;
 try {
   MongoClient = require("mongodb").MongoClient;
 } catch (e) {
   console.log("⚠️ mongodb package not installed yet, using local JSON fallback.");
+}
+try {
+  bcrypt = require("bcryptjs");
+} catch {
+  console.error("bcryptjs is required. Run npm install before starting the server.");
+  process.exit(1);
 }
 
 const PORT = Number(process.env.PORT || 8080);
@@ -53,10 +60,10 @@ const RECEIPTS_DIR = path.join(ROOT_DIR, "assets", "img", "receipts");
 const MONGODB_URI = process.env.MONGODB_URI || "";
 const MONGODB_DB = process.env.MONGODB_DB || "reign";
 
-const ADMIN_PIN = process.env.ADMIN_PIN || "1234";
-const AUTH_SECRET = process.env.ADMIN_SECRET ||
-  crypto.createHash("sha256").update(`reign::${ADMIN_PIN}::secret-v2`).digest("hex");
-const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const ADMIN_PASSWORD_HASH = String(process.env.ADMIN_PASSWORD_HASH || "");
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+const sessions = new Map();
+const requestLimits = new Map();
 
 const SHIPPING_ZONE_MAP = {
   cairo_giza: ["القاهرة", "الجيزة"],
@@ -78,7 +85,7 @@ const SHIPPING_ZONE_LABELS = {
   upper_egypt: "الصعيد والبحر الأحمر ومطروح وسيناء"
 };
 
-const ORDER_STATUSES = ["confirmed", "processing", "shipped", "delivered", "cancelled"];
+const ORDER_STATUSES = ["pending_payment", "confirmed", "processing", "shipped", "delivered", "cancelled"];
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -94,6 +101,12 @@ const MIME_TYPES = {
   ".woff": "font/woff",
   ".woff2": "font/woff2"
 };
+
+function isValidImageSignature(buffer, mimeType) {
+  if (mimeType.includes("png")) return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  if (mimeType.includes("webp")) return buffer.length >= 12 && buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP";
+  return buffer.length >= 3 && buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255;
+}
 
 // --- MongoDB Connection ---
 let mongoClient = null;
@@ -214,15 +227,23 @@ function sanitizeHeroSlides(raw) {
   const cleaned = [];
   for (const item of raw) {
     if (!item || typeof item !== "object") continue;
-    const image = String(item.image || "").trim();
+    const image = sanitizeImageSource(item.image);
     if (!image) continue;
-    const lower = image.toLowerCase();
-    if (lower.startsWith("javascript:") || lower.startsWith("vbscript:")) continue;
     const label = String(item.label || "").trim().slice(0, 120);
     cleaned.push({ image, label });
     if (cleaned.length >= 12) break;
   }
   return cleaned.length > 0 ? cleaned : DEFAULT_HERO_SLIDES.map((s) => ({ ...s }));
+}
+
+function sanitizeImageSource(raw) {
+  const image = String(raw || "").trim();
+  if (/^https:\/\//i.test(image)) {
+    try { const parsed = new URL(image); return parsed.username || parsed.password ? "" : image.slice(0, 1000); } catch { return ""; }
+  }
+  const relative = image.replace(/^\/+/, "");
+  if (!/^assets\/img\/[a-zA-Z0-9_./-]{1,400}$/.test(relative) || relative.split("/").includes("..")) return "";
+  return relative;
 }
 
 function defaultSettings() {
@@ -259,26 +280,82 @@ function sanitizeSettings(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
   const rates = src.shippingRates && typeof src.shippingRates === "object" ? src.shippingRates : {};
   const pay = src.paymentSettings && typeof src.paymentSettings === "object" ? src.paymentSettings : {};
+  const rate = (key) => {
+    const value = Number(rates[key] ?? base.shippingRates[key]);
+    return Number.isFinite(value) && value >= 0 && value <= 10_000 ? Math.round(value * 100) / 100 : base.shippingRates[key];
+  };
+  const walletCandidate = String(pay.walletNumber ?? src.walletNumber ?? base.paymentSettings.walletNumber).trim();
   return {
-    storeName: typeof src.storeName === "string" && src.storeName.trim() ? src.storeName.trim() : base.storeName,
-    storeSlogan: typeof src.storeSlogan === "string" && src.storeSlogan.trim() ? src.storeSlogan.trim() : base.storeSlogan,
+    storeName: typeof src.storeName === "string" && src.storeName.trim() ? src.storeName.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 60) : base.storeName,
+    storeSlogan: typeof src.storeSlogan === "string" && src.storeSlogan.trim() ? src.storeSlogan.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 100) : base.storeSlogan,
     currency: base.currency,
     paymentSettings: {
-      instapayId: String(pay.instapayId !== undefined ? pay.instapayId : base.paymentSettings.instapayId).trim(),
-      walletNumber: String(pay.walletNumber !== undefined ? pay.walletNumber : (src.walletNumber || base.paymentSettings.walletNumber)).trim()
+      instapayId: String(pay.instapayId ?? base.paymentSettings.instapayId).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 120) || base.paymentSettings.instapayId,
+      walletNumber: /^[0-9+()\s-]{7,20}$/.test(walletCandidate) ? walletCandidate : base.paymentSettings.walletNumber
     },
     shippingRates: {
-      cairo_giza: Math.max(0, Number(rates.cairo_giza ?? base.shippingRates.cairo_giza) || 0),
-      sharqia: Math.max(0, Number(rates.sharqia ?? base.shippingRates.sharqia) || 0),
-      alex_delta: Math.max(0, Number(rates.alex_delta ?? base.shippingRates.alex_delta) || 0),
-      upper_egypt: Math.max(0, Number(rates.upper_egypt ?? base.shippingRates.upper_egypt) || 0)
+      cairo_giza: rate("cairo_giza"),
+      sharqia: rate("sharqia"),
+      alex_delta: rate("alex_delta"),
+      upper_egypt: rate("upper_egypt")
     },
-    announcement: typeof src.announcement === "string" ? src.announcement.trim() : base.announcement,
+    announcement: typeof src.announcement === "string" ? src.announcement.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 300) : base.announcement,
     catalogTitle: typeof src.catalogTitle === "string" && src.catalogTitle.trim() ? src.catalogTitle.trim().slice(0, 80) : base.catalogTitle,
     categories: sanitizeCategories(src.categories),
-    heroBadge: src.heroBadge !== undefined ? String(src.heroBadge).trim().slice(0, 100) : base.heroBadge,
+    heroBadge: src.heroBadge !== undefined ? String(src.heroBadge).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 100) : base.heroBadge,
     heroSlides: sanitizeHeroSlides(src.heroSlides),
-    sizeGuide: src.sizeGuide && typeof src.sizeGuide === "object" ? src.sizeGuide : base.sizeGuide
+    sizeGuide: sanitizeSizeGuide(src.sizeGuide)
+  };
+}
+
+function sanitizeSizeGuide(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return defaultSettings().sizeGuide;
+  const result = {};
+  for (const [rawName, rawValues] of Object.entries(raw).slice(0, 30)) {
+    const name = String(rawName).trim().slice(0, 24);
+    if (!name || !rawValues || typeof rawValues !== "object" || Array.isArray(rawValues)) continue;
+    const weight = String(rawValues.weight || "").trim().slice(0, 40);
+    const height = String(rawValues.height || "").trim().slice(0, 40);
+    const waist = String(rawValues.waist || "").trim().slice(0, 40);
+    if (weight && height && waist) result[name] = { weight, height, waist };
+  }
+  return Object.keys(result).length ? result : defaultSettings().sizeGuide;
+}
+
+function sanitizeProduct(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const id = String(raw.id || "").trim();
+  if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id)) return null;
+  const safeText = (value, max, fallback = "") => String(value ?? fallback).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
+  const imagePath = (value) => {
+    const image = String(value || "").trim();
+    if (/^https:\/\//i.test(image)) {
+      try { const parsed = new URL(image); return parsed.username || parsed.password ? "" : image.slice(0, 1000); } catch { return ""; }
+    }
+    const relative = image.replace(/^\/+/, "");
+    if (!/^assets\/img\/[a-zA-Z0-9_./-]{1,400}$/.test(relative) || relative.split("/").includes("..")) return "";
+    return relative;
+  };
+  const name = safeText(raw.name || raw.name_ar, 160);
+  const nameAr = safeText(raw.name_ar || raw.name, 160);
+  const price = Number(raw.price);
+  const stock = Number(raw.stock ?? 50);
+  if (!name || !Number.isFinite(price) || price < 0 || price > 1_000_000 || !Number.isInteger(stock) || stock < 0 || stock > 1_000_000) return null;
+  const imageCandidates = Array.isArray(raw.images) ? raw.images.slice(0, 12).map(imagePath).filter(Boolean) : [];
+  const primaryImage = imagePath(raw.image) || imageCandidates[0] || "assets/img/placeholder.svg";
+  if (!imageCandidates.length) imageCandidates.push(primaryImage);
+  const oldPriceValue = raw.old_price == null || raw.old_price === "" ? null : Number(raw.old_price);
+  const oldPrice = Number.isFinite(oldPriceValue) && oldPriceValue > price && oldPriceValue <= 1_000_000 ? oldPriceValue : null;
+  const sizes = (Array.isArray(raw.sizes) ? raw.sizes : ["M, L", "XL, XXL"]).slice(0, 20).map(size => safeText(size, 24)).filter(Boolean);
+  return {
+    id, name, name_ar: nameAr, subtitle: safeText(raw.subtitle, 200), subtitle_ar: safeText(raw.subtitle_ar, 200),
+    price, old_price: oldPrice, discount: safeText(raw.discount, 80), category: safeText(raw.category || "wide-leg", 40),
+    featured: Boolean(raw.featured), badge: safeText(raw.badge, 60), badge_en: safeText(raw.badge_en, 60),
+    image: primaryImage, hover_image: imagePath(raw.hover_image) || imageCandidates[1] || primaryImage,
+    images: imageCandidates, description: safeText(raw.description, 2000),
+    features: (Array.isArray(raw.features) ? raw.features : []).slice(0, 20).map(item => safeText(item, 240)).filter(Boolean),
+    sizes: [...new Set(sizes)].length ? [...new Set(sizes)] : ["M, L", "XL, XXL"],
+    stock, has_discount: Boolean(oldPrice && oldPrice > price)
   };
 }
 
@@ -336,62 +413,129 @@ async function initMongoDB() {
 }
 
 // --- Auth Helpers ---
-function signToken(expiry) {
-  return crypto.createHmac("sha256", AUTH_SECRET).update(String(expiry)).digest("hex");
-}
-
-function createToken() {
-  const expiry = Date.now() + TOKEN_TTL_MS;
-  return `${expiry}.${signToken(expiry)}`;
-}
-
 function safeEqual(a, b) {
   const ba = Buffer.from(String(a));
   const bb = Buffer.from(String(b));
   return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
 }
 
-function isValidToken(token) {
-  if (!token || typeof token !== "string") return false;
-  const [expiry, sig] = token.split(".");
-  if (!expiry || !sig || Number(expiry) < Date.now()) return false;
-  return safeEqual(sig, signToken(expiry));
+function getCookie(req, name) {
+  const entry = String(req.headers.cookie || "").split(";").map(x => x.trim()).find(x => x.startsWith(`${name}=`));
+  return entry ? entry.slice(name.length + 1) : "";
 }
 
-function isAdminRequest(req) {
-  const header = req.headers["authorization"] || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  return isValidToken(token);
+function getAdminSession(req) {
+  const token = getCookie(req, "reign_session");
+  if (!/^[a-f0-9]{64}$/i.test(token)) return null;
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const session = sessions.get(tokenHash);
+  if (!session || session.expiresAt <= Date.now()) {
+    sessions.delete(tokenHash);
+    return null;
+  }
+  return { tokenHash, ...session };
+}
+
+function isAdminRequest(req, write = req.method !== "GET") {
+  const session = getAdminSession(req);
+  if (!session) {
+    securityEvent("permission_denied", `${req.method} ${url.parse(req.url).pathname}`);
+    return false;
+  }
+  if (!write) return true;
+  const csrf = String(req.headers["x-csrf-token"] || "");
+  const valid = isOriginAllowed(req) && safeEqual(csrf, session.csrfToken);
+  if (!valid) securityEvent("csrf_denied", `${req.method} ${url.parse(req.url).pathname}`);
+  return valid;
+}
+
+function getAllowedOrigins() {
+  return new Set(String(process.env.ALLOWED_ORIGINS || "https://abdallah5509.github.io").split(",").map(s => s.trim().replace(/\/$/, ""))
+    .filter(value => { try { return new URL(value).origin === value && new URL(value).protocol === "https:"; } catch { return false; } }));
+}
+
+function isLocalRequest(req) {
+  const host = String(req.headers.host || "").split(":")[0].toLowerCase();
+  return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+}
+
+function requestScheme(req) {
+  if (req.socket.encrypted) return "https";
+  if (process.env.TRUST_PROXY === "cloudflare" && req.headers["cf-visitor"]) {
+    try { if (JSON.parse(req.headers["cf-visitor"]).scheme === "https") return "https"; } catch {}
+  }
+  return isLocalRequest(req) ? "http" : "http";
+}
+
+function isSecureRequest(req) {
+  return Boolean(req.socket.encrypted || isLocalRequest(req) ||
+    (process.env.TRUST_PROXY === "cloudflare" && requestScheme(req) === "https"));
+}
+
+function isOriginAllowed(req) {
+  const origin = String(req.headers.origin || "").replace(/\/$/, "");
+  if (!origin) return false;
+  if (getAllowedOrigins().has(origin)) return true;
+  try {
+    const ownOrigin = `${requestScheme(req)}://${req.headers.host}`;
+    return origin === ownOrigin && (isSecureRequest(req) || isLocalRequest(req));
+  } catch { return false; }
+}
+
+function securityEvent(event, detail) {
+  const message = `[REIGN security] event=${event} detail=${String(detail || "").replace(/[\r\n]/g, " ").slice(0, 160)}`;
+  console.warn(message);
+  const webhook = String(process.env.SECURITY_ALERT_WEBHOOK || "");
+  if (webhook && webhook.startsWith("https://")) fetch(webhook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: message }) }).catch(() => {});
 }
 
 const loginAttempts = new Map();
 function getClientIp(req) {
-  return (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket.remoteAddress || "unknown";
+  if (process.env.TRUST_PROXY === "cloudflare" && req.headers["cf-ray"] && req.headers["cf-connecting-ip"]) return String(req.headers["cf-connecting-ip"]).slice(0, 80);
+  return req.socket.remoteAddress || "unknown";
+}
+
+function checkRequestRate(req, pathName, limit = 120, windowMs = 60_000) {
+  const now = Date.now();
+  const key = `${getClientIp(req)}:${pathName}`;
+  let current = requestLimits.get(key);
+  if (!current || current.resetAt <= now) current = { count: 0, resetAt: now + windowMs };
+  current.count++;
+  requestLimits.set(key, current);
+  if (requestLimits.size > 1000) for (const [k, value] of requestLimits) if (value.resetAt <= now) requestLimits.delete(k);
+  return { allowed: current.count <= limit, retryAfter: Math.max(1, Math.ceil((current.resetAt - now) / 1000)) };
 }
 
 // --- HTTP Helpers ---
-function sendJSON(res, statusCode, data) {
+function sendJSON(res, statusCode, data, extraHeaders = {}) {
+  const req = res._request;
+  const origin = req && String(req.headers.origin || "").replace(/\/$/, "");
+  const cors = req && origin && isOriginAllowed(req) && origin !== `${requestScheme(req)}://${req.headers.host}`
+    ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-CSRF-Token", "Access-Control-Max-Age": "600", Vary: "Origin" }
+    : {};
   res.writeHead(statusCode, {
     "Content-Type": "application/json; charset=utf-8",
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
-    "Cache-Control": "no-store, no-cache, must-revalidate"
+    "Cache-Control": "no-store, no-cache, must-revalidate",
+    ...cors,
+    ...extraHeaders
   });
   res.end(JSON.stringify(data));
 }
 
-function parseBody(req) {
+function parseBody(req, maxBytes = 2 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     let body = "";
+    let rejected = false;
     req.on("data", chunk => {
+      if (rejected) return;
       body += chunk;
-      if (body.length > 20 * 1024 * 1024) {
-        req.destroy();
-        reject(new Error("Payload too large"));
+      if (Buffer.byteLength(body, "utf8") > maxBytes) {
+        rejected = true;
+        reject(new Error("Request body too large"));
       }
     });
     req.on("end", () => {
+      if (rejected) return;
       if (!body) return resolve({});
       try {
         resolve(JSON.parse(body));
@@ -450,12 +594,13 @@ async function getProducts() {
   if (database) {
     try {
       const list = await database.collection("products").find({}).toArray();
-      return list.map(({ _id, ...rest }) => rest);
+      return list.map(({ _id, ...rest }) => sanitizeProduct(rest)).filter(Boolean);
     } catch (e) {
       console.error("Mongo getProducts error:", e.message);
     }
   }
-  return readJsonFile(PRODUCTS_FILE, []);
+  const local = readJsonFile(PRODUCTS_FILE, []);
+  return (Array.isArray(local) ? local : []).map(sanitizeProduct).filter(Boolean);
 }
 
 async function getSettings() {
@@ -599,6 +744,9 @@ async function updateOrderStatusById(orderId, newStatus) {
   const orders = await getAllOrders();
   const order = orders.find(o => o.orderId === orderId);
   if (!order) return { ok: false, statusCode: 404, error: "الطلب غير موجود" };
+  if (order.paymentStatus === "pending_verification" && ["processing", "shipped", "delivered"].includes(cleanStatus)) {
+    return { ok: false, statusCode: 409, error: "راجع إيصال الدفع وأكد الطلب قبل بدء التجهيز أو الشحن" };
+  }
 
   const prevStatus = order.status;
   const database = await getDb();
@@ -626,6 +774,11 @@ async function updateOrderStatusById(orderId, newStatus) {
 
   const historyEntry = { status: cleanStatus, timestamp: new Date().toISOString() };
   order.status = cleanStatus;
+  if (cleanStatus === "confirmed" && order.paymentStatus === "pending_verification") {
+    order.paymentStatus = "verified";
+    order.paymentVerified = true;
+    order.paymentVerifiedAt = historyEntry.timestamp;
+  }
   order.statusHistory = Array.isArray(order.statusHistory) ? [...order.statusHistory, historyEntry] : [historyEntry];
 
   if (database) {
@@ -648,7 +801,10 @@ const telegramBot = createReignTelegramBot({
   updateOrderStatusById,
   computeDashboardStats,
   getUploadBufferByFilename,
-  verifyAdminPin: (pin) => safeEqual(String(pin || "").trim(), ADMIN_PIN)
+  verifyTelegramLinkSecret: (provided) => {
+    const secret = String(process.env.TELEGRAM_LINK_SECRET || "");
+    return secret.length >= 32 && safeEqual(String(provided || "").trim(), secret);
+  }
 });
 
 async function getAnalytics() {
@@ -676,21 +832,29 @@ async function getAnalytics() {
 }
 
 // --- Static File Serving + MongoDB Upload Recovery ---
-async function serveStaticFile(reqPath, res) {
+async function serveStaticFile(reqPath, res, req) {
   if (reqPath === "/" || reqPath === "") reqPath = "/index.html";
   if (reqPath === "/admin" || reqPath === "/admin/") reqPath = "/admin.html";
 
-  const safePath = path.normalize(reqPath).replace(/^(\.\.[/\\])+/, "");
-  const fullPath = path.join(ROOT_DIR, safePath);
+  const safePath = path.normalize(reqPath).replace(/^[/\\]+/, "");
+  const fullPath = path.resolve(ROOT_DIR, safePath);
+  const relativePath = path.relative(ROOT_DIR, fullPath);
+  if (relativePath.startsWith(`..${path.sep}`) || relativePath === ".." || path.isAbsolute(relativePath)) {
+    res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+    return res.end("Forbidden");
+  }
+  if (safePath.replace(/\\/g, "/").toLowerCase() === "admin.html" && !isAdminRequest(req)) {
+    res.writeHead(302, { Location: "/admin-login.html", "Cache-Control": "no-store" });
+    return res.end();
+  }
 
   // Never serve sensitive files
   const lower = safePath.toLowerCase();
   if (
-    lower.endsWith(".env") ||
-    lower.includes("node_modules") ||
-    lower.includes(".tools") ||
+    lower.split(/[\\/]/).some(part => part.startsWith(".")) ||
+    lower.includes("node_modules") || lower.includes(".tools") || lower.includes(".git") ||
+    lower.endsWith(".env") || lower.endsWith(".map") || /\.(bak|backup|old|orig|zip|tar|gz)$/.test(lower) ||
     lower.endsWith("server.js") ||
-    lower.endsWith("server.py") ||
     lower.endsWith("telegram-bot.js") ||
     lower.endsWith("package.json") ||
     lower.endsWith("package-lock.json") ||
@@ -701,10 +865,10 @@ async function serveStaticFile(reqPath, res) {
     res.writeHead(403, { "Content-Type": "text/plain" });
     return res.end("Forbidden");
   }
-
-  if (!fullPath.startsWith(ROOT_DIR)) {
-    res.writeHead(403, { "Content-Type": "text/plain" });
-    return res.end("Forbidden");
+  const isReceiptPath = lower.replace(/\\/g, "/").startsWith("assets/img/receipts/");
+  if (isReceiptPath && !isAdminRequest(req)) {
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "private, no-store" });
+    return res.end("Not Found");
   }
 
   const ext = path.extname(fullPath).toLowerCase();
@@ -716,11 +880,16 @@ async function serveStaticFile(reqPath, res) {
         res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
         return res.end("Not Found");
       }
+      const origin = String(req.headers.origin || "").replace(/\/$/, "");
+      const cors = origin && isOriginAllowed(req)
+        ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", Vary: "Origin" }
+        : {};
       res.writeHead(200, {
         "Content-Type": contentType,
-        "Cache-Control": ext === ".html" || ext === ".js" || ext === ".css"
+        "Cache-Control": isReceiptPath ? "private, no-store" : ext === ".html" || ext === ".js" || ext === ".css"
           ? "no-cache, must-revalidate"
-          : "public, max-age=86400"
+          : "public, max-age=86400",
+        ...cors
       });
       res.end(data);
     });
@@ -732,21 +901,26 @@ async function serveStaticFile(reqPath, res) {
 
   // Fallback recovery from MongoDB `uploads` collection for uploaded images / receipts
   const normalizedUrl = safePath.replace(/\\/g, "/");
-  if (normalizedUrl.startsWith("/assets/img/receipts/") || normalizedUrl.startsWith("/assets/img/uploads/")) {
+  if (normalizedUrl.startsWith("assets/img/receipts/") || normalizedUrl.startsWith("assets/img/uploads/")) {
     const filename = path.basename(normalizedUrl);
     const database = await getDb();
     if (database) {
       try {
         const doc = await database.collection("uploads").findOne({ filename });
-        if (doc && doc.data) {
+        if (doc && doc.data && ((isReceiptPath && doc.type === "receipt") || (!isReceiptPath && doc.type === "product"))) {
           const buf = Buffer.from(doc.data, "base64");
           try {
             fs.mkdirSync(path.dirname(fullPath), { recursive: true });
             fs.writeFileSync(fullPath, buf);
           } catch {}
+          const origin = String(req.headers.origin || "").replace(/\/$/, "");
+          const cors = origin && isOriginAllowed(req)
+            ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", Vary: "Origin" }
+            : {};
           res.writeHead(200, {
             "Content-Type": doc.mimeType || contentType,
-            "Cache-Control": "public, max-age=86400"
+            "Cache-Control": isReceiptPath ? "private, no-store" : "public, max-age=86400",
+            ...cors
           });
           return res.end(buf);
         }
@@ -763,16 +937,41 @@ async function serveStaticFile(reqPath, res) {
 // --- Request Router ---
 async function handleRequest(req, res) {
   const parsed = url.parse(req.url, true);
-  const reqPath = decodeURIComponent(parsed.pathname || "/");
+  let reqPath = "";
+  try { reqPath = decodeURIComponent(parsed.pathname || "/"); } catch { reqPath = ""; }
   const method = req.method.toUpperCase();
+  res._request = req;
+  const headers = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Content-Security-Policy": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src 'self' https:; form-action 'self' https://wa.me"
+  };
+  for (const [key, value] of Object.entries(headers)) res.setHeader(key, value);
+  if (isSecureRequest(req)) res.setHeader("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
+  else if (!isLocalRequest(req)) return sendJSON(res, 426, { success: false, error: "HTTPS is required" });
+  if (!reqPath) return sendJSON(res, 400, { success: false, error: "Invalid request path" });
 
   if (method === "OPTIONS") {
-    res.writeHead(204, {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization"
-    });
+    if (!isOriginAllowed(req)) return sendJSON(res, 403, { success: false, error: "Origin not allowed" });
+    const origin = String(req.headers.origin || "");
+    res.writeHead(204, { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, X-CSRF-Token", "Access-Control-Max-Age": "600", Vary: "Origin" });
     return res.end();
+  }
+
+  const isApi = reqPath.startsWith("/api/");
+  if (isApi && method !== "GET" && reqPath !== "/api/telegram/webhook" && !isOriginAllowed(req)) {
+    securityEvent("origin_denied", `${method} ${reqPath}`);
+    return sendJSON(res, 403, { success: false, error: "Origin not allowed" });
+  }
+  if (isApi) {
+    const limit = checkRequestRate(req, reqPath, reqPath === "/api/admin/login" ? 10 : 120);
+    if (!limit.allowed) return sendJSON(res, 429, { success: false, error: "Too many requests" }, { "Retry-After": String(limit.retryAfter) });
+  }
+  if (isApi && ["POST", "PUT", "PATCH", "DELETE"].includes(method) && !String(req.headers["content-type"] || "").toLowerCase().startsWith("application/json")) {
+    return sendJSON(res, 415, { success: false, error: "JSON content type is required" });
   }
 
   try {
@@ -784,6 +983,9 @@ async function handleRequest(req, res) {
 
     // Admin Login
     if (reqPath === "/api/admin/login" && method === "POST") {
+      if (!ADMIN_PASSWORD_HASH || bcrypt.getRounds(ADMIN_PASSWORD_HASH) < 12) {
+        return sendJSON(res, 503, { success: false, error: "Admin password is not securely configured" });
+      }
       const ip = getClientIp(req);
       const now = Date.now();
       const attempt = loginAttempts.get(ip) || { count: 0, lockUntil: 0 };
@@ -791,19 +993,41 @@ async function handleRequest(req, res) {
         const minsLeft = Math.ceil((attempt.lockUntil - now) / 60000);
         return sendJSON(res, 429, { success: false, error: `تم حظر المحاولات مؤقتاً. حاول بعد ${minsLeft} دقيقة.` });
       }
-      const body = await parseBody(req);
-      if (safeEqual(String(body.pin || "").trim(), ADMIN_PIN)) {
+      const body = await parseBody(req, 2048);
+      const password = typeof body.password === "string" ? body.password : "";
+      const passBytes = Buffer.byteLength(password, "utf8");
+      if (passBytes >= 1 && passBytes <= 72 && await bcrypt.compare(password, ADMIN_PASSWORD_HASH)) {
         loginAttempts.delete(ip);
-        return sendJSON(res, 200, { success: true, token: createToken() });
+        const token = crypto.randomBytes(32).toString("hex");
+        const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+        const csrfToken = crypto.randomBytes(32).toString("hex");
+        const expiresAt = Date.now() + SESSION_TTL_MS;
+        sessions.set(tokenHash, { csrfToken, expiresAt });
+        const origin = String(req.headers.origin || "").replace(/\/$/, "");
+        const crossOrigin = origin && origin !== `${requestScheme(req)}://${req.headers.host}` && getAllowedOrigins().has(origin);
+        const cookie = `reign_session=${token}; Path=/; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}; HttpOnly; Secure; SameSite=${crossOrigin ? "None" : "Strict"}`;
+        return sendJSON(res, 200, { success: true, csrfToken }, { "Set-Cookie": cookie });
       }
       attempt.count += 1;
       if (attempt.count >= 5) attempt.lockUntil = now + 15 * 60 * 1000;
       loginAttempts.set(ip, attempt);
+      securityEvent("failed_login", ip);
       return sendJSON(res, 401, { success: false, error: "كود الدخول غير صحيح" });
     }
 
     if (reqPath === "/api/admin/verify" && method === "GET") {
-      return sendJSON(res, 200, { authenticated: isAdminRequest(req) });
+      const session = getAdminSession(req);
+      return sendJSON(res, 200, { authenticated: Boolean(session), csrfToken: session?.csrfToken || "" });
+    }
+
+    if (reqPath === "/api/admin/logout" && method === "POST") {
+      const session = getAdminSession(req);
+      if (!session || !isOriginAllowed(req) || !safeEqual(String(req.headers["x-csrf-token"] || ""), session.csrfToken)) {
+        securityEvent("permission_denied", "POST /api/admin/logout");
+        return sendJSON(res, 401, { success: false, error: "Unauthorized" });
+      }
+      sessions.delete(session.tokenHash);
+      return sendJSON(res, 200, { success: true }, { "Set-Cookie": "reign_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict" });
     }
 
     // Telegram Admin Bot Configuration & Test
@@ -939,14 +1163,16 @@ async function handleRequest(req, res) {
         stock: Math.max(0, Number(body.stock ?? 50) || 0),
         has_discount: Boolean(oldPrice && oldPrice > price)
       };
+      const cleanProduct = sanitizeProduct(product);
+      if (!cleanProduct) return sendJSON(res, 400, { success: false, error: "بيانات المنتج غير صالحة" });
 
       const database = await getDb();
       if (database) {
-        await database.collection("products").insertOne({ ...product });
+        await database.collection("products").insertOne({ ...cleanProduct });
       }
-      const updated = [...existing, product];
+      const updated = [...existing, cleanProduct];
       writeJsonFile(PRODUCTS_FILE, updated);
-      return sendJSON(res, 201, { success: true, data: product });
+      return sendJSON(res, 201, { success: true, data: cleanProduct });
     }
 
     if (reqPath.startsWith("/api/products/") && (method === "PUT" || method === "DELETE")) {
@@ -983,14 +1209,16 @@ async function handleRequest(req, res) {
         image: body.image || (images && images[0]) || curr.image,
         hover_image: body.hover_image || (images && images[1]) || (images && images[0]) || curr.hover_image
       };
+      const cleanProduct = sanitizeProduct(updatedProd);
+      if (!cleanProduct) return sendJSON(res, 400, { success: false, error: "بيانات المنتج غير صالحة" });
 
       const database = await getDb();
       if (database) {
-        await database.collection("products").replaceOne({ id: prodId }, { ...updatedProd }, { upsert: true });
+        await database.collection("products").replaceOne({ id: prodId }, { ...cleanProduct }, { upsert: true });
       }
-      existing[idx] = updatedProd;
+      existing[idx] = cleanProduct;
       writeJsonFile(PRODUCTS_FILE, existing);
-      return sendJSON(res, 200, { success: true, data: updatedProd });
+      return sendJSON(res, 200, { success: true, data: cleanProduct });
     }
 
     // Upload image / receipt
@@ -1012,8 +1240,8 @@ async function handleRequest(req, res) {
 
       const mimeType = match[1].toLowerCase();
       const buf = Buffer.from(match[2], "base64");
-      if (buf.length > 10 * 1024 * 1024) {
-        return sendJSON(res, 400, { success: false, error: "حجم الصورة كبير جداً (الحد الأقصى 10MB)" });
+      if (buf.length > 1.45 * 1024 * 1024 || !isValidImageSignature(buf, mimeType)) {
+        return sendJSON(res, 400, { success: false, error: "الصورة غير صالحة أو أكبر من الحد المسموح (1.45MB)" });
       }
 
       const ext = mimeType.includes("png") ? "png" : mimeType.includes("webp") ? "webp" : "jpg";
@@ -1049,6 +1277,9 @@ async function handleRequest(req, res) {
       if (!customer || !customer.name || !customer.phone || !customer.governorate || !customer.address) {
         return sendJSON(res, 400, { success: false, error: "من فضلك أكمل الاسم ورقم الهاتف والمحافظة والعنوان بالتفصيل" });
       }
+      if ([customer.name, customer.governorate, customer.city, customer.address, customer.notes].some(value => String(value || "").length > 300)) {
+        return sendJSON(res, 400, { success: false, error: "بيانات العميل أطول من الحد المسموح" });
+      }
 
       const cleanPhone = normalizeEgyptPhone(customer.phone);
       if (!isValidEgyptPhone(cleanPhone)) {
@@ -1063,7 +1294,7 @@ async function handleRequest(req, res) {
         }
       }
 
-      if (!Array.isArray(items) || items.length === 0) {
+      if (!Array.isArray(items) || items.length === 0 || items.length > 10 || items.some(item => !item || typeof item !== "object" || Array.isArray(item))) {
         return sendJSON(res, 400, { success: false, error: "السلة فارغة — أضف منتجاً واحداً على الأقل" });
       }
 
@@ -1081,11 +1312,14 @@ async function handleRequest(req, res) {
         if (!prod) {
           return sendJSON(res, 400, { success: false, error: `المنتج غير متاح (${rawItem.productId})` });
         }
-        const qty = Math.max(1, parseInt(rawItem.quantity, 10) || 1);
+        const qty = Number(rawItem.quantity);
+        if (!Number.isInteger(qty) || qty < 1 || qty > 10) return sendJSON(res, 400, { success: false, error: "الكمية المطلوبة غير صالحة" });
         const totalForProd = (requestedTotals.get(prod.id) || 0) + qty;
         requestedTotals.set(prod.id, totalForProd);
 
         const size = String(rawItem.size || "L").trim();
+        const allowedSizes = Array.isArray(prod.sizes) ? prod.sizes.map(value => String(value)) : [];
+        if (!allowedSizes.includes(size)) return sendJSON(res, 400, { success: false, error: "المقاس المختار غير متاح لهذا المنتج" });
         const lineTotal = prod.price * qty;
         subtotal += lineTotal;
 
@@ -1135,10 +1369,12 @@ async function handleRequest(req, res) {
         resolvedChannel = transferChannel === "instapay" ? "instapay" : "vodafone_cash";
         resolvedPaymentMethod = resolvedChannel;
 
-        if (!receiptImage || typeof receiptImage !== "string" || !receiptImage.includes("assets/img/receipts/")) {
+        const receiptName = typeof receiptImage === "string" ? receiptImage.match(/^\/?assets\/img\/receipts\/([a-zA-Z0-9_.-]{1,120})$/)?.[1] : "";
+        const receiptDbRecord = receiptName ? await (await getDb())?.collection("uploads").findOne({ filename: receiptName, type: "receipt" }) : null;
+        if (!receiptName || (!receiptDbRecord && !fs.existsSync(path.join(RECEIPTS_DIR, path.basename(receiptName))))) {
           return sendJSON(res, 400, { success: false, error: "يرجى إرفاق صورة إيصال التحويل لإتمام الطلب" });
         }
-        cleanReceipt = receiptImage.trim();
+        cleanReceipt = `assets/img/receipts/${receiptName}`;
 
         if (resolvedScope === "shipping_only") {
           paidAmountNow = shippingFee;
@@ -1184,18 +1420,7 @@ async function handleRequest(req, res) {
       }
       writeJsonFile(PRODUCTS_FILE, localProds);
 
-      // Unique REIGN order ID
-      const existingOrders = await getAllOrders();
-      const usedIds = new Set(existingOrders.map(o => o.orderId));
-      let orderId = "";
-      for (let i = 0; i < 20; i++) {
-        const candidate = `REIGN-${Math.floor(1000 + Math.random() * 9000)}`;
-        if (!usedIds.has(candidate)) {
-          orderId = candidate;
-          break;
-        }
-      }
-      if (!orderId) orderId = `REIGN-${Date.now().toString().slice(-5)}`;
+      const orderId = `REIGN-${crypto.randomBytes(12).toString("hex").toUpperCase()}`;
 
       const nowIso = new Date().toISOString();
       const orderRecord = {
@@ -1218,16 +1443,18 @@ async function handleRequest(req, res) {
         paymentMethod: resolvedPaymentMethod,
         paymentScope: resolvedScope,
         transferChannel: resolvedChannel,
-        transferSender: transferSender ? String(transferSender).trim() : "",
+        transferSender: transferSender ? String(transferSender).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 80) : "",
         paidAmountNow,
         codRemaining,
         receiptImage: cleanReceipt,
+        paymentStatus: isTransfer ? "pending_verification" : "cod_due",
+        paymentVerified: false,
         paymentAccountSnapshot: isTransfer ? {
           instapayId: settings.paymentSettings.instapayId,
           walletNumber: settings.paymentSettings.walletNumber
         } : null,
-        status: "confirmed",
-        statusHistory: [{ status: "confirmed", timestamp: nowIso }],
+        status: isTransfer ? "pending_payment" : "confirmed",
+        statusHistory: [{ status: isTransfer ? "pending_payment" : "confirmed", timestamp: nowIso }],
         createdAt: nowIso
       };
 
@@ -1242,7 +1469,10 @@ async function handleRequest(req, res) {
         console.error("[Telegram] notifyNewOrder error:", err.message);
       });
 
-      return sendJSON(res, 201, { success: true, data: orderRecord });
+      return sendJSON(res, 201, { success: true, data: {
+        orderId, total, shippingFee, status: orderRecord.status, paymentStatus: orderRecord.paymentStatus,
+        paymentScope: resolvedScope, transferChannel: resolvedChannel, paidAmountNow, codRemaining
+      } });
     }
 
     // List Orders (Admin)
@@ -1286,7 +1516,11 @@ async function handleRequest(req, res) {
       const orderId = reqPath.replace("/api/orders/", "").trim().toUpperCase();
       const orders = await getAllOrders();
       const order = orders.find(o => o.orderId.toUpperCase() === orderId || o.orderId.toUpperCase() === `REIGN-${orderId}`);
-      if (!order) return sendJSON(res, 404, { success: false, error: "لم يتم العثور على طلب بهذا الرقم" });
+      const suppliedPhone = normalizeEgyptPhone(parsed.query.phone || "");
+      if (!order || !isValidEgyptPhone(suppliedPhone) || suppliedPhone !== order.customer?.phone) {
+        securityEvent("order_lookup_denied", getClientIp(req));
+        return sendJSON(res, 404, { success: false, error: "لم يتم العثور على طلب مطابق" });
+      }
 
       return sendJSON(res, 200, {
         success: true,
@@ -1296,12 +1530,10 @@ async function handleRequest(req, res) {
           statusHistory: order.statusHistory || [],
           createdAt: order.createdAt,
           governorate: order.customer && order.customer.governorate,
-          items: order.items,
-          subtotal: order.subtotal,
           shippingFee: order.shippingFee,
           total: order.total,
-          paymentMethod: order.paymentMethod,
           paymentScope: order.paymentScope,
+          paymentStatus: order.paymentStatus,
           paidAmountNow: order.paidAmountNow,
           codRemaining: order.codRemaining
         }
@@ -1317,6 +1549,7 @@ async function handleRequest(req, res) {
 
     // Analytics
     if (reqPath === "/api/analytics" && method === "GET") {
+      if (!isAdminRequest(req)) return sendJSON(res, 401, { success: false, error: "Unauthorized" });
       const data = await getAnalytics();
       return sendJSON(res, 200, data);
     }
@@ -1356,15 +1589,24 @@ async function handleRequest(req, res) {
       return sendJSON(res, 200, { status: "ok", total_visits: data.total_visits, today_visitors: data.today_visitors, all_time_visitors: data.all_time_visitors });
     }
 
-    return await serveStaticFile(reqPath, res);
+    return await serveStaticFile(reqPath, res, req);
   } catch (err) {
-    console.error("Server error:", err);
-    return sendJSON(res, 500, { success: false, error: err.message || "Internal Server Error" });
+    console.error("Server error:", err && err.stack ? err.stack : err);
+    const status = err.message === "Invalid JSON body" ? 400 : err.message === "Request body too large" ? 413 : 500;
+    return sendJSON(res, status, { success: false, error: status === 400 ? "Invalid request body" : status === 413 ? "Request body too large" : "Internal Server Error" });
   }
 }
 
 const server = http.createServer(handleRequest);
-server.listen(PORT, "0.0.0.0", async () => {
+if (process.env.NODE_ENV === "production") {
+  let validHash = false;
+  try { validHash = Boolean(ADMIN_PASSWORD_HASH && bcrypt.getRounds(ADMIN_PASSWORD_HASH) >= 12); } catch {}
+  if (!validHash) {
+    console.error("ADMIN_PASSWORD_HASH must be configured with a bcrypt cost of at least 12 before production start.");
+    process.exit(1);
+  }
+}
+server.listen(PORT, "127.0.0.1", async () => {
   console.log(`==================================================`);
   console.log(`  👑 REIGN Store Server running on http://localhost:${PORT}`);
   console.log(`  🔐 Admin Dashboard: http://localhost:${PORT}/admin.html`);

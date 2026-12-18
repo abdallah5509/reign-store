@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>دخول إدارة REIGN</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0a0b;color:#fff;font-family:Arial,sans-serif;padding:20px}.card{width:min(420px,100%);padding:32px;border:1px solid #29292f;border-radius:18px;background:#141417;box-shadow:0 20px 70px #0008}h1{margin:0 0 8px;font-size:1.5rem}p{color:#aaa;margin:0 0 22px}input,button{width:100%;padding:14px;border-radius:10px;font:inherit}input{background:#0a0a0b;color:#fff;border:1px solid #393940;margin-bottom:12px}button{background:#e6c687;border:0;font-weight:700;cursor:pointer}#error{min-height:1.4em;color:#ff7777;font-size:.9rem;margin-top:14px}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>إدارة متجر REIGN</h1>
+    <p>أدخل كلمة مرور الإدارة للمتابعة.</p>
+    <form id="login-form">
+      <input id="password" type="password" autocomplete="current-password" required maxlength="72" aria-label="كلمة مرور الإدارة">
+      <button type="submit">تسجيل الدخول</button>
+    </form>
+    <div id="error" role="alert" aria-live="polite"></div>
+  </main>
+  <script>
+    const apiOrigin = location.hostname.endsWith('github.io') ? 'https://reignpants.pages.dev' : '';
+    document.getElementById('login-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const error = document.getElementById('error');
+      error.textContent = '';
+      try {
+        const response = await fetch(apiOrigin + '/api/admin/login', {
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: document.getElementById('password').value })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success || !data.csrfToken) throw new Error(data.error || 'تعذر تسجيل الدخول');
+        sessionStorage.setItem('reign_admin_csrf', data.csrfToken);
+        location.assign('admin.html');
+      } catch (err) { error.textContent = err.message || 'تعذر الاتصال بالسيرفر'; }
+    });
+  </script>
+</body>
+</html>

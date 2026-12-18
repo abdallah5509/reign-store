@@ -8,7 +8,7 @@ const REIGN_API_ORIGIN = (typeof window !== 'undefined' && window.location && wi
   const origFetch = window.fetch.bind(window);
   window.fetch = function(input, init) {
     if (typeof input === 'string' && (input.startsWith('/api/') || input.startsWith('/assets/img/receipts/') || input.startsWith('/assets/img/uploads/'))) {
-      return origFetch(REIGN_API_ORIGIN + input, init);
+      return origFetch(REIGN_API_ORIGIN + input, { credentials: 'include', ...init });
     }
     return origFetch(input, init);
   };
@@ -19,7 +19,7 @@ function resolveAssetUrl(src) {
   const lower = clean.toLowerCase();
   if (lower.startsWith('javascript:') || lower.startsWith('vbscript:')) return '';
   if (!REIGN_API_ORIGIN) return clean;
-  if (/^(https?:|data:|blob:)/i.test(clean)) return clean;
+  if (/^https:\/\//i.test(clean) || /^data:image\/(?:png|jpeg|jpg|webp);base64,/i.test(clean) || /^blob:/i.test(clean)) return clean;
   const rel = clean.replace(/^\/+/, '');
   if (rel.startsWith('assets/img/uploads/') || rel.startsWith('assets/img/receipts/')) {
     return `${REIGN_API_ORIGIN}/${rel}`;
@@ -34,6 +34,10 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function safeJsArg(value) {
+  return escapeHtml(JSON.stringify(String(value ?? '')));
 }
 
 const DEFAULT_CATALOG_TITLE = "تشكيلة REIGN";
@@ -68,10 +72,16 @@ let storeSettings = {
   catalogTitle: DEFAULT_CATALOG_TITLE,
   categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })),
   heroBadge: DEFAULT_HERO_BADGE,
-  heroSlides: DEFAULT_HERO_SLIDES.map((s) => ({ ...s }))
+  heroSlides: DEFAULT_HERO_SLIDES.map((s) => ({ ...s })),
+  sizeGuide: {
+    M: { weight: "55 - 70 كجم", height: "165 - 175 سم", waist: "30 - 32" },
+    L: { weight: "70 - 85 كجم", height: "173 - 183 سم", waist: "33 - 35" },
+    XL: { weight: "85 - 100 كجم", height: "178 - 188 سم", waist: "36 - 38" },
+    XXL: { weight: "100 - 115 كجم", height: "182 - 195 سم", waist: "39 - 42" }
+  }
 };
 
-let cart = JSON.parse(localStorage.getItem('reign_cart') || '[]');
+let cart = (() => { try { const value = JSON.parse(localStorage.getItem('reign_cart') || '[]'); return Array.isArray(value) ? value.slice(0, 50) : []; } catch { return []; } })();
 let currentCategory = 'all';
 let cardImgIndex = {};
 let qvActiveIndex = 0;
@@ -522,6 +532,7 @@ function applyDynamicStoreSettings() {
   if (annEl && storeSettings.announcement) {
     annEl.textContent = storeSettings.announcement;
   }
+  renderPublicSizeGuide(storeSettings.sizeGuide);
   const catalogTitleEl = document.getElementById('catalog-section-title');
   if (catalogTitleEl && storeSettings.catalogTitle) {
     catalogTitleEl.textContent = storeSettings.catalogTitle;
@@ -541,6 +552,29 @@ function applyDynamicStoreSettings() {
   }
   if (Array.isArray(storeSettings.heroSlides) && storeSettings.heroSlides.length) {
     renderDynamicHeroSlides(storeSettings.heroSlides);
+  }
+}
+
+function renderPublicSizeGuide(sizeGuide) {
+  const tbody = document.getElementById('size-guide-public-body');
+  if (!tbody) return;
+  const rows = sizeGuide && typeof sizeGuide === 'object' && !Array.isArray(sizeGuide)
+    ? Object.entries(sizeGuide).slice(0, 30)
+    : [];
+  tbody.replaceChildren();
+  for (const [name, values] of rows) {
+    if (!values || typeof values !== 'object') continue;
+    const tr = document.createElement('tr');
+    for (const value of [name, values.weight, values.height, values.waist, 'وايد ليج مريح']) {
+      const td = document.createElement('td');
+      td.textContent = String(value ?? '');
+      tr.appendChild(td);
+    }
+    const strong = document.createElement('strong');
+    strong.style.cssText = 'font-size:1.05rem;color:var(--text-primary)';
+    strong.textContent = String(name);
+    tr.cells[0].replaceChildren(strong);
+    tbody.appendChild(tr);
   }
 }
 
@@ -605,39 +639,39 @@ function renderProducts() {
     const isSoldOut = stock <= 0;
 
     return `
-      <div class="product-card ${isSoldOut ? 'is-sold-out' : ''}" id="card-${p.id}" data-selected-size="${defaultSize}">
-        <div class="product-media" id="media-${p.id}">
-          <img src="${activeImg}" alt="${p.name}" class="product-img" id="img-${p.id}" onclick="openQuickView('${p.id}')">
+      <div class="product-card ${isSoldOut ? 'is-sold-out' : ''}" id="card-${escapeHtml(p.id)}" data-selected-size="${escapeHtml(defaultSize)}">
+        <div class="product-media" id="media-${escapeHtml(p.id)}">
+          <img src="${escapeHtml(activeImg)}" alt="${escapeHtml(p.name)}" class="product-img" id="img-${escapeHtml(p.id)}" onclick="openQuickView(${safeJsArg(p.id)})">
           
           ${isSoldOut ? `
             <span class="sold-out-badge">نفدت الكمية · SOLD OUT</span>
             <div class="sold-out-overlay"><span class="sold-out-stamp">SOLD OUT</span></div>
-          ` : (p.badge ? `<span class="product-badge">${p.badge}</span>` : '')}
+          ` : (p.badge ? `<span class="product-badge">${escapeHtml(p.badge)}</span>` : '')}
 
           ${imgs.length > 1 ? `
-            <button type="button" class="prod-arrow prod-arrow-prev" onclick="event.stopPropagation(); changeCardImg('${p.id}', -1)" aria-label="الصورة السابقة" title="الصورة السابقة">
+            <button type="button" class="prod-arrow prod-arrow-prev" onclick="event.stopPropagation(); changeCardImg(${safeJsArg(p.id)}, -1)" aria-label="الصورة السابقة" title="الصورة السابقة">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
-            <button type="button" class="prod-arrow prod-arrow-next" onclick="event.stopPropagation(); changeCardImg('${p.id}', 1)" aria-label="الصورة التالية" title="الصورة التالية">
+            <button type="button" class="prod-arrow prod-arrow-next" onclick="event.stopPropagation(); changeCardImg(${safeJsArg(p.id)}, 1)" aria-label="الصورة التالية" title="الصورة التالية">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
-            <div class="prod-img-dots" id="dots-${p.id}">
+            <div class="prod-img-dots" id="dots-${escapeHtml(p.id)}">
               ${imgs.map((_, i) => `
-                <span class="prod-dot ${i === currentIdx ? 'active' : ''}" onclick="event.stopPropagation(); goToCardImg('${p.id}', ${i})"></span>
+                <span class="prod-dot ${i === currentIdx ? 'active' : ''}" onclick="event.stopPropagation(); goToCardImg(${safeJsArg(p.id)}, ${i})"></span>
               `).join('')}
             </div>
           ` : ''}
         </div>
 
         <div class="product-info">
-          <h3 class="product-title" onclick="openQuickView('${p.id}')" style="cursor: pointer;">${p.name_ar || p.name}</h3>
-          <p class="product-sub">${p.subtitle_ar || p.subtitle}</p>
+          <h3 class="product-title" onclick="openQuickView(${safeJsArg(p.id)})" style="cursor: pointer;">${escapeHtml(p.name_ar || p.name)}</h3>
+          <p class="product-sub">${escapeHtml(p.subtitle_ar || p.subtitle)}</p>
 
           <div class="product-price-row">
             <span class="product-price">${p.price}</span>
             ${hasDiscount ? `<span class="product-price-old">${p.old_price}</span>` : ''}
-            <span class="product-currency">${storeSettings.currency || 'ج.م'}</span>
-            ${hasDiscount && p.discount ? `<span class="product-discount-tag">${p.discount}</span>` : ''}
+            <span class="product-currency">${escapeHtml(storeSettings.currency || 'ج.م')}</span>
+            ${hasDiscount && p.discount ? `<span class="product-discount-tag">${escapeHtml(p.discount)}</span>` : ''}
             ${isSoldOut ? `<span class="stock-indicator-tag sold-out">نفدت الكمية</span>` : (stock <= 5 ? `<span class="stock-indicator-tag low-stock">متبقي ${stock} فقط!</span>` : '')}
           </div>
 
@@ -647,8 +681,8 @@ function renderProducts() {
               <button 
                 type="button" 
                 class="size-pill ${idx === 0 ? 'active' : ''}" 
-                onclick="selectCardSize('${p.id}', '${s}', this)">
-                ${s}
+                onclick="selectCardSize(${safeJsArg(p.id)}, ${safeJsArg(s)}, this)">
+                ${escapeHtml(s)}
               </button>
             `).join('')}
           </div>
@@ -660,7 +694,7 @@ function renderProducts() {
                 غير متوفر (Sold Out)
               </button>
             ` : `
-              <button type="button" class="btn-card-add" onclick="addCardToCart('${p.id}')">
+              <button type="button" class="btn-card-add" onclick="addCardToCart(${safeJsArg(p.id)})">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/>
                   <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>
@@ -668,7 +702,7 @@ function renderProducts() {
                 إضافة للسلة
               </button>
             `}
-            <button type="button" class="btn-card-quick" title="معاينة تفاصيل المنتج والصور" onclick="openQuickView('${p.id}')">
+            <button type="button" class="btn-card-quick" title="معاينة تفاصيل المنتج والصور" onclick="openQuickView(${safeJsArg(p.id)})">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>
               </svg>
@@ -746,7 +780,7 @@ window.openQuickView = function(productId) {
       <!-- Media Gallery Column -->
       <div class="qv-media-col">
         <div class="qv-main-img-wrap">
-          <img src="${activeImg}" alt="${p.name_ar || p.name}" class="qv-main-img" id="qv-large-img">
+          <img src="${escapeHtml(activeImg)}" alt="${escapeHtml(p.name_ar || p.name)}" class="qv-main-img" id="qv-large-img">
           
           ${isSoldOut ? `
             <span class="sold-out-badge">نفدت الكمية · SOLD OUT</span>
@@ -766,7 +800,7 @@ window.openQuickView = function(productId) {
           <div class="qv-thumbs-row">
             ${imgs.map((src, i) => `
               <div class="qv-thumb ${i === qvActiveIndex ? 'active' : ''}" onclick="setQvImg(${i})" id="qv-thumb-${i}">
-                <img src="${resolveAssetUrl(src)}" alt="صورة ${i + 1}">
+                <img src="${escapeHtml(resolveAssetUrl(src))}" alt="صورة ${i + 1}">
               </div>
             `).join('')}
           </div>
@@ -776,14 +810,14 @@ window.openQuickView = function(productId) {
       <!-- Info & Order Column -->
       <div class="qv-info-col">
         <div class="qv-head-group">
-          ${p.badge ? `<span class="qv-badge">${p.badge}</span>` : ''}
-          <h2 class="qv-title">${p.name_ar || p.name}</h2>
-          <p class="qv-sub">${p.subtitle_ar || p.subtitle || ''}</p>
+          ${p.badge ? `<span class="qv-badge">${escapeHtml(p.badge)}</span>` : ''}
+          <h2 class="qv-title">${escapeHtml(p.name_ar || p.name)}</h2>
+          <p class="qv-sub">${escapeHtml(p.subtitle_ar || p.subtitle || '')}</p>
 
           <div class="qv-price-row">
-            <span class="qv-price" id="qv-dynamic-price">${p.price} ${currency}</span>
+            <span class="qv-price" id="qv-dynamic-price">${Number(p.price) || 0} ${escapeHtml(currency)}</span>
             ${hasDiscount ? `<span class="qv-old-price">${p.old_price} ${currency}</span>` : ''}
-            ${hasDiscount ? `<span class="product-discount-tag">${discountText}</span>` : ''}
+            ${hasDiscount ? `<span class="product-discount-tag">${escapeHtml(discountText)}</span>` : ''}
             ${isSoldOut ? `<span class="stock-indicator-tag sold-out">نفدت الكمية</span>` : (stock <= 5 ? `<span class="stock-indicator-tag low-stock">متبقي ${stock} قطع فقط!</span>` : '')}
           </div>
 
@@ -826,8 +860,8 @@ window.openQuickView = function(productId) {
                 <button 
                   type="button" 
                   class="size-pill ${idx === 0 ? 'active' : ''}" 
-                  onclick="selectQvSize('${s}', this)">
-                  ${s}
+                  onclick="selectQvSize(${safeJsArg(s)}, this)">
+                  ${escapeHtml(s)}
                 </button>
               `).join('')}
             </div>
@@ -1578,17 +1612,17 @@ function updateCartUI() {
 
   list.innerHTML = cart.map(item => `
     <div class="cart-item">
-      <img src="${resolveAssetUrl(item.image)}" alt="${item.name}" class="cart-item-img">
+      <img src="${escapeHtml(resolveAssetUrl(item.image))}" alt="${escapeHtml(item.name)}" class="cart-item-img">
       <div class="cart-item-details">
-        <h4 class="cart-item-name">${item.name}</h4>
-        <span class="cart-item-meta">${item.color ? `اللون: ${item.color} | ` : ''}المقاس: ${item.size}</span>
-        <span class="cart-item-price">${item.price * item.qty} ${storeSettings.currency || 'ج.م'}</span>
+        <h4 class="cart-item-name">${escapeHtml(item.name)}</h4>
+        <span class="cart-item-meta">${item.color ? `اللون: ${escapeHtml(item.color)} | ` : ''}المقاس: ${escapeHtml(item.size)}</span>
+        <span class="cart-item-price">${(Number(item.price) || 0) * (Number(item.qty) || 0)} ${escapeHtml(storeSettings.currency || 'ج.م')}</span>
         
         <div class="cart-qty-ctrl">
-          <button class="btn-qty" onclick="changeQty('${item.cartItemId}', -1)">-</button>
-          <span style="font-size: 0.85rem; font-weight: 700; min-width: 20px; text-align: center;">${item.qty}</span>
-          <button class="btn-qty" onclick="changeQty('${item.cartItemId}', 1)">+</button>
-          <button style="background: transparent; border: none; color: #ef4444; font-size: 0.75rem; cursor: pointer; margin-right: 12px;" onclick="removeItem('${item.cartItemId}')">حذف</button>
+          <button class="btn-qty" onclick="changeQty(${safeJsArg(item.cartItemId)}, -1)">-</button>
+          <span style="font-size: 0.85rem; font-weight: 700; min-width: 20px; text-align: center;">${Number(item.qty) || 0}</span>
+          <button class="btn-qty" onclick="changeQty(${safeJsArg(item.cartItemId)}, 1)">+</button>
+          <button style="background: transparent; border: none; color: #ef4444; font-size: 0.75rem; cursor: pointer; margin-right: 12px;" onclick="removeItem(${safeJsArg(item.cartItemId)})">حذف</button>
         </div>
       </div>
     </div>
@@ -1800,8 +1834,8 @@ function renderCheckoutSummary() {
   if (itemsWrap) {
     itemsWrap.innerHTML = cart.map(item => `
       <div class="co-summary-item">
-        <span><strong>${item.name}</strong> · مقاس ${item.size} × ${item.qty}</span>
-        <strong>${item.price * item.qty} ${curr}</strong>
+        <span><strong>${escapeHtml(item.name)}</strong> · مقاس ${escapeHtml(item.size)} × ${Number(item.qty) || 0}</span>
+        <strong>${(Number(item.price) || 0) * (Number(item.qty) || 0)} ${escapeHtml(curr)}</strong>
       </div>
     `).join('');
   }
@@ -1982,7 +2016,12 @@ window.submitReignOrder = async function(e) {
       throw new Error(json.error || 'تعذر تسجيل الطلب');
     }
 
-    const order = json.data;
+    const order = {
+      ...json.data,
+      customer: { name, phone, governorate, city, address },
+      paymentScope: isTransfer ? coState.payScope : 'cod_full',
+      transferChannel: isTransfer ? coState.transferChannel : null
+    };
     localStorage.setItem('reign_last_order_id', order.orderId);
     cart = [];
     saveCart();
@@ -2004,7 +2043,9 @@ function showOrderConfirmation(order) {
   if (idEl) idEl.textContent = `#${order.orderId}`;
 
   let payDesc = '💵 الدفع عند الاستلام بالكامل';
-  if (order.paymentScope === 'shipping_only') {
+  if (order.paymentStatus === 'pending_verification') {
+    payDesc = '📲 تم استلام صورة الإيصال؛ الدفع قيد المراجعة قبل تأكيده';
+  } else if (order.paymentScope === 'shipping_only') {
     const ch = order.transferChannel === 'instapay' ? 'InstaPay' : 'فودافون كاش';
     payDesc = `📲 دفع مصاريف الشحن (${order.paidAmountNow} ج.م) عبر ${ch} — متبقي عند الاستلام: ${order.codRemaining} ج.م`;
   } else if (order.paymentScope === 'full_order') {
@@ -2014,10 +2055,10 @@ function showOrderConfirmation(order) {
 
   if (detailsEl) {
     detailsEl.innerHTML = `
-      <div><strong>العميل:</strong> ${order.customer.name} (${order.customer.phone})</div>
-      <div><strong>العنوان:</strong> ${order.customer.governorate}${order.customer.city ? ' - ' + order.customer.city : ''} · ${order.customer.address}</div>
-      <div><strong>الشحن:</strong> ${order.shippingFee} ج.م | <strong>الإجمالي:</strong> ${order.total} ج.م</div>
-      <div style="margin-top:6px; color:#22c55e;"><strong>الدفع:</strong> ${payDesc}</div>
+      <div><strong>العميل:</strong> ${escapeHtml(order.customer?.name)} (${escapeHtml(order.customer?.phone)})</div>
+      <div><strong>العنوان:</strong> ${escapeHtml(order.customer?.governorate)}${order.customer?.city ? ' - ' + escapeHtml(order.customer.city) : ''} · ${escapeHtml(order.customer?.address)}</div>
+      <div><strong>الشحن:</strong> ${Number(order.shippingFee) || 0} ج.م | <strong>الإجمالي:</strong> ${Number(order.total) || 0} ج.م</div>
+      <div style="margin-top:6px; color:#22c55e;"><strong>الدفع:</strong> ${escapeHtml(payDesc)}</div>
     `;
   }
   if (modal) modal.classList.add('active');
@@ -2050,6 +2091,7 @@ window.closeTrackModal = function() {
 };
 
 const ORDER_STATUS_AR = {
+  pending_payment: 'بانتظار مراجعة إيصال الدفع',
   confirmed: 'تم استلام وتأكيد الطلب ✓',
   processing: 'جاري تجهيز الأوردر 📦',
   shipped: 'تم الشحن مع المندوب 🚚',
@@ -2061,18 +2103,22 @@ window.submitTrackOrder = async function(e) {
   e.preventDefault();
   const box = document.getElementById('track-result-box');
   let id = (document.getElementById('track-order-input')?.value || '').trim().replace(/^#/, '');
-  if (!id || !box) return;
+  const phone = (document.getElementById('track-order-phone')?.value || '').trim();
+  if (!id || !phone || !box) return;
 
   box.innerHTML = 'جاري البحث...';
   try {
-    const res = await fetch(`/api/orders/${encodeURIComponent(id)}?t=${Date.now()}`);
+    const query = new URLSearchParams({ phone, t: Date.now() });
+    const res = await fetch(`/api/orders/${encodeURIComponent(id)}?${query}`);
     const json = await res.json();
     if (!res.ok || !json.success) {
-      box.innerHTML = `<div class="track-error-banner">${json.error || 'لم يتم العثور على الطلب'}</div>`;
+      box.innerHTML = `<div class="track-error-banner">${escapeHtml(json.error || 'لم يتم العثور على الطلب')}</div>`;
       return;
     }
     const o = json.data;
-    const payScopeTxt = o.paymentScope === 'shipping_only'
+    const payScopeTxt = o.paymentStatus === 'pending_verification'
+      ? 'إيصال التحويل قيد المراجعة؛ سيتم تحديث حالة الدفع بعد التحقق منه'
+      : o.paymentScope === 'shipping_only'
       ? `دفع مصاريف الشحن (${o.paidAmountNow} ج.م) — متبقي ${o.codRemaining} ج.م`
       : o.paymentScope === 'full_order'
         ? `مدفوع بالكامل (${o.paidAmountNow} ج.م)`
@@ -2080,11 +2126,11 @@ window.submitTrackOrder = async function(e) {
 
     box.innerHTML = `
       <div style="border:1px solid var(--border-color, rgba(255,255,255,0.14)); border-radius:12px; padding:12px;">
-        <div><strong>رقم الطلب:</strong> <bdi dir="ltr">#${o.orderId}</bdi></div>
-        <div><strong>الحالة الحالية:</strong> <span style="color:#16a34a; font-weight:800;">${ORDER_STATUS_AR[o.status] || o.status}</span></div>
-        <div><strong>المحافظة:</strong> ${o.governorate || '-'} | <strong>الشحن:</strong> ${o.shippingFee} ج.م</div>
-        <div><strong>الإجمالي:</strong> ${o.total} ج.م</div>
-        <div><strong>حالة الدفع:</strong> ${payScopeTxt}</div>
+        <div><strong>رقم الطلب:</strong> <bdi dir="ltr">#${escapeHtml(o.orderId)}</bdi></div>
+        <div><strong>الحالة الحالية:</strong> <span style="color:#16a34a; font-weight:800;">${escapeHtml(ORDER_STATUS_AR[o.status] || o.status)}</span></div>
+        <div><strong>المحافظة:</strong> ${escapeHtml(o.governorate || '-')} | <strong>الشحن:</strong> ${Number(o.shippingFee) || 0} ج.م</div>
+        <div><strong>الإجمالي:</strong> ${Number(o.total) || 0} ج.م</div>
+        <div><strong>حالة الدفع:</strong> ${escapeHtml(payScopeTxt)}</div>
       </div>
     `;
   } catch {

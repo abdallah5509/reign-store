@@ -1,4 +1,4 @@
-import { base64ToUint8Array, getAdminPin, timingSafeEqualStr } from "./crypto.js";
+import { base64ToUint8Array, timingSafeEqualStr } from "./crypto.js";
 import {
   checkRateLimit,
   clearRateLimit,
@@ -15,6 +15,7 @@ import {
 } from "./store.js";
 
 const STATUS_META = {
+  pending_payment: { ar: "بانتظار مراجعة إيصال الدفع", icon: "💳" },
   confirmed: { ar: "مؤكد / جديد", icon: "🆕" },
   processing: { ar: "جاري التجهيز", icon: "🔄" },
   shipped: { ar: "تم الشحن", icon: "🚚" },
@@ -360,9 +361,9 @@ export async function handleTelegramWebhookUpdate(db, env, update) {
         return;
       }
 
-      const providedPin = String(linkMatch[1] || "").trim();
-      const expectedPin = getAdminPin(env);
-      if (!providedPin || !expectedPin || !timingSafeEqualStr(providedPin, expectedPin)) {
+      const providedSecret = String(linkMatch[1] || "").trim();
+      const expectedSecret = String(env.TELEGRAM_LINK_SECRET || "");
+      if (expectedSecret.length < 32 || !providedSecret || !timingSafeEqualStr(providedSecret, expectedSecret)) {
         await recordRateFail(db, rlKey, 5, 15 * 60 * 1000);
         await telegramRequest(token, "sendMessage", {
           chat_id: chatId,

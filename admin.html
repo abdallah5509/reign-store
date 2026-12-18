@@ -836,6 +836,7 @@
       <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; margin-bottom:16px;">
         <div style="display:flex; gap:6px; flex-wrap:wrap;" id="orders-filter-tabs">
           <button type="button" class="btn btn-white order-filter-btn active" onclick="setOrderFilter('all', this)">الكل</button>
+          <button type="button" class="btn btn-dark order-filter-btn" onclick="setOrderFilter('pending_payment', this)">مراجعة الدفع</button>
           <button type="button" class="btn btn-dark order-filter-btn" onclick="setOrderFilter('confirmed', this)">مؤكد / جديد</button>
           <button type="button" class="btn btn-dark order-filter-btn" onclick="setOrderFilter('processing', this)">جاري التجهيز</button>
           <button type="button" class="btn btn-dark order-filter-btn" onclick="setOrderFilter('shipped', this)">تم الشحن</button>
@@ -1007,6 +1008,20 @@
         <button type="button" class="btn btn-white" id="save-settings-btn" onclick="saveStoreSettings()">
           حفظ الإعدادات وتطبيقها فوراً بالموقع ✓
         </button>
+      </div>
+    </section>
+
+    <section class="section-card" id="size-guide-admin-section">
+      <div class="section-header" style="flex-wrap:wrap;gap:12px;">
+        <div>
+          <h2 class="section-title">📏 إدارة دليل المقاسات</h2>
+          <p style="font-size:.82rem;color:var(--text-secondary);margin-top:4px;">عدّل اسم المقاس والوزن بالكيلو والطول بالسنتيمتر والخصر بالبوصة. التعديلات المحفوظة تظهر في دليل المقاسات بالموقع.</p>
+        </div>
+        <button type="button" class="btn btn-dark" onclick="addSizeGuideRow()">➕ إضافة مقاس</button>
+      </div>
+      <div id="admin-size-guide-list" style="display:grid;gap:10px;"></div>
+      <div style="margin-top:18px;">
+        <button type="button" class="btn btn-white" id="save-size-guide-btn" onclick="saveSizeGuideSettings()">💾 حفظ دليل المقاسات وتطبيقه فوراً</button>
       </div>
     </section>
 
@@ -1211,7 +1226,7 @@
       const origFetch = window.fetch.bind(window);
       window.fetch = function(input, init) {
         if (typeof input === 'string' && (input.startsWith('/api/') || input.startsWith('/assets/img/receipts/') || input.startsWith('/assets/img/uploads/'))) {
-          return origFetch(REIGN_API_ORIGIN + input, init);
+          return origFetch(REIGN_API_ORIGIN + input, { credentials: 'include', ...init });
         }
         return origFetch(input, init);
       };
@@ -1220,21 +1235,16 @@
     let currentSettings = {};
     let adminOrders = [];
     let currentOrderFilter = 'all';
-
-    function getAdminToken() {
-      return sessionStorage.getItem('reign_admin_token') || '';
-    }
+    let sizeGuideRows = [];
 
     function authHeaders(extra = {}) {
-      const token = getAdminToken();
-      return token
-        ? { ...extra, 'Authorization': `Bearer ${token}` }
-        : { ...extra };
+      const csrf = sessionStorage.getItem('reign_admin_csrf') || '';
+      return csrf ? { ...extra, 'X-CSRF-Token': csrf } : { ...extra };
     }
 
     async function handlePinSubmit(e) {
       e.preventDefault();
-      const pin = document.getElementById('admin-pin-input').value.trim();
+      const password = document.getElementById('admin-pin-input').value;
       const errEl = document.getElementById('pin-error');
       if (errEl) errEl.style.display = 'none';
 
@@ -1242,11 +1252,12 @@
         const res = await fetch('/api/admin/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pin })
+          credentials: 'include',
+          body: JSON.stringify({ password })
         });
         const json = await res.json();
-        if (res.ok && json.success && json.token) {
-          sessionStorage.setItem('reign_admin_token', json.token);
+        if (res.ok && json.success && json.csrfToken) {
+          sessionStorage.setItem('reign_admin_csrf', json.csrfToken);
           sessionStorage.setItem('reign_admin_auth', 'true');
           showDashboard();
           return;
@@ -1269,9 +1280,10 @@
       loadDashboardData();
     }
 
-    function logoutAdmin() {
+    async function logoutAdmin() {
+      try { await fetch('/api/admin/logout', { method: 'POST', headers: authHeaders(), credentials: 'include' }); } catch (e) {}
       sessionStorage.removeItem('reign_admin_auth');
-      sessionStorage.removeItem('reign_admin_token');
+      sessionStorage.removeItem('reign_admin_csrf');
       window.location.reload();
     }
 
@@ -1306,7 +1318,7 @@
     // Analytics
     async function loadAnalytics() {
       try {
-        const res = await fetch('/api/analytics?t=' + Date.now());
+        const res = await fetch('/api/analytics?t=' + Date.now(), { headers: authHeaders() });
         if (res.ok) {
           const data = await res.json();
           document.getElementById('stat-today-visitors').textContent = data.today_visitors || 0;
@@ -1371,18 +1383,18 @@
 
         const cardImgs = (p.images && p.images.length) ? p.images : [p.image, p.hover_image].filter(Boolean);
         return `
-          <div class="admin-prod-card" id="admin-card-${p.id}">
+          <div class="admin-prod-card" id="admin-card-${escapeHtml(p.id)}">
             <div class="admin-prod-media">
-              <img src="${p.image || 'assets/img/placeholder.svg'}" class="admin-prod-img" alt="${p.name_ar || p.name}">
+              <img src="${escapeHtml(resolveAdminAssetUrl(p.image || 'assets/img/placeholder.svg'))}" class="admin-prod-img" alt="${escapeHtml(p.name_ar || p.name)}">
               <div style="position: absolute; bottom: 8px; right: 8px; display: flex; gap: 4px; background: rgba(0,0,0,0.7); padding: 3px 6px; border-radius: 4px; backdrop-filter: blur(4px); z-index: 2;">
                 ${cardImgs.slice(0, 4).map((im, idx) => `
-                  <img src="${im}" style="width: 22px; height: 22px; object-fit: cover; border-radius: 2px; border: 1px solid rgba(255,255,255,0.4);" title="صورة ${idx+1}">
+                  <img src="${escapeHtml(resolveAdminAssetUrl(im))}" style="width: 22px; height: 22px; object-fit: cover; border-radius: 2px; border: 1px solid rgba(255,255,255,0.4);" title="صورة ${idx+1}">
                 `).join('')}
                 <span style="font-size: 0.7rem; color: #fff; align-self: center; margin-right: 2px; font-weight: 700;">${cardImgs.length} صور</span>
               </div>
               ${isSoldOut ? `
                 <span class="admin-prod-badge" style="background: #dc2626; color: #fff;">نفدت الكمية · 0 قطع</span>
-              ` : (p.badge ? `<span class="admin-prod-badge">${p.badge}</span>` : '')}
+              ` : (p.badge ? `<span class="admin-prod-badge">${escapeHtml(p.badge)}</span>` : '')}
             </div>
 
             <div class="admin-prod-body">
@@ -1396,7 +1408,7 @@
               <div class="admin-prod-price-row">
                 <span class="current-price">${p.price} ج.م</span>
                 ${hasDiscount ? `<span class="old-price">${p.old_price} ج.م</span>` : ''}
-                ${hasDiscount ? `<span class="discount-pill">${discountText}</span>` : `<span class="no-discount-pill">خصم غير مفعل</span>`}
+                ${hasDiscount ? `<span class="discount-pill">${escapeHtml(discountText)}</span>` : `<span class="no-discount-pill">خصم غير مفعل</span>`}
               </div>
 
               <!-- Live Stock Counter in Admin -->
@@ -1414,24 +1426,24 @@
                   `}
                   
                   <div style="display: flex; gap: 4px;">
-                    <button type="button" class="btn btn-dark" style="padding: 2px 7px; font-size: 0.8rem; font-weight: 800;" onclick="quickUpdateStock('${p.id}', -1)" title="إنقاص قطعة واحدة">-</button>
-                    <button type="button" class="btn btn-dark" style="padding: 2px 7px; font-size: 0.8rem; font-weight: 800;" onclick="quickUpdateStock('${p.id}', 1)" title="زيادة قطعة واحدة">+</button>
-                    <button type="button" class="btn btn-dark" style="padding: 2px 7px; font-size: 0.72rem; color: #ef4444; border-color: rgba(239,68,68,0.3);" onclick="quickSetSoldOut('${p.id}')" title="تصفير المخزون ليصبح Sold Out فوراً">0</button>
+                    <button type="button" class="btn btn-dark" style="padding: 2px 7px; font-size: 0.8rem; font-weight: 800;" onclick="quickUpdateStock(${safeJsArg(p.id)}, -1)" title="إنقاص قطعة واحدة">-</button>
+                    <button type="button" class="btn btn-dark" style="padding: 2px 7px; font-size: 0.8rem; font-weight: 800;" onclick="quickUpdateStock(${safeJsArg(p.id)}, 1)" title="زيادة قطعة واحدة">+</button>
+                    <button type="button" class="btn btn-dark" style="padding: 2px 7px; font-size: 0.72rem; color: #ef4444; border-color: rgba(239,68,68,0.3);" onclick="quickSetSoldOut(${safeJsArg(p.id)})" title="تصفير المخزون ليصبح Sold Out فوراً">0</button>
                   </div>
                 </div>
               </div>
 
               <div class="sizes-indicator">
                 <span>المقاسات:</span>
-                ${sizes.map(s => `<span class="size-tag">${s}</span>`).join('')}
+                ${sizes.map(s => `<span class="size-tag">${escapeHtml(s)}</span>`).join('')}
               </div>
 
               <div class="admin-prod-footer" style="display:flex; gap:8px;">
-                <button class="btn btn-white" style="flex: 1; justify-content: center; font-size: 0.85rem; font-weight: 700;" onclick="openEditModal('${p.id}')">
+                <button class="btn btn-white" style="flex: 1; justify-content: center; font-size: 0.85rem; font-weight: 700;" onclick="openEditModal(${safeJsArg(p.id)})">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                   تعديل المنتج والأسعار
                 </button>
-                <button class="btn btn-dark" style="font-size: 0.8rem; color:#ef4444; border-color:rgba(239,68,68,0.35);" onclick="deleteAdminProduct('${p.id}', '${(p.name_ar || p.name).replace(/'/g, '')}')" title="حذف المنتج">
+                <button class="btn btn-dark" style="font-size: 0.8rem; color:#ef4444; border-color:rgba(239,68,68,0.35);" onclick="deleteAdminProduct(${safeJsArg(p.id)}, ${safeJsArg(p.name_ar || p.name)})" title="حذف المنتج">
                   🗑️
                 </button>
               </div>
@@ -1457,6 +1469,7 @@
     // Orders Management Dashboard (Like Tipica)
     // ============================================================
     const ORDER_STATUS_META = {
+      pending_payment: { label: 'بانتظار مراجعة إيصال الدفع', color: '#eab308', bg: 'rgba(234,179,8,0.14)' },
       confirmed: { label: 'مؤكد / جديد', color: '#3b82f6', bg: 'rgba(59,130,246,0.14)' },
       processing: { label: 'جاري التجهيز', color: '#eab308', bg: 'rgba(234,179,8,0.14)' },
       shipped: { label: 'تم الشحن', color: '#a855f7', bg: 'rgba(168,85,247,0.14)' },
@@ -1504,7 +1517,12 @@
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeJsArg(value) {
+      return escapeHtml(JSON.stringify(String(value ?? '')));
     }
 
     window.renderAdminOrders = function() {
@@ -1540,8 +1558,8 @@
             <div style="background:rgba(234,179,8,0.12); border:1px solid rgba(234,179,8,0.4); border-radius:10px; padding:10px 12px; margin-top:8px;">
               <div style="color:#eab308; font-weight:800; font-size:0.86rem;">📲 تحويل ${chName} — اختار: دفع مصاريف الشحن فقط</div>
               <div style="font-size:0.82rem; margin-top:4px; display:flex; flex-wrap:wrap; gap:12px;">
-                <span>مدفوع مقدماً (الشحن): <strong style="color:#22c55e;">${o.paidAmountNow} ج.م</strong></span>
-                <span>متبقي تحصيل عند الاستلام: <strong style="color:#f59e0b;">${o.codRemaining} ج.م</strong></span>
+                <span>${o.paymentStatus === 'pending_verification' ? 'قيمة التحويل المتوقعة (بانتظار التحقق):' : 'مدفوع مقدماً (الشحن):'} <strong style="color:#22c55e;">${Number(o.paidAmountNow) || 0} ج.م</strong></span>
+                <span>متبقي تحصيل عند الاستلام: <strong style="color:#f59e0b;">${Number(o.codRemaining) || 0} ج.م</strong></span>
               </div>
               ${o.transferSender ? `<div style="font-size:0.78rem; color:var(--text-secondary); margin-top:3px;">حساب المحوّل: ${escapeHtml(o.transferSender)}</div>` : ''}
             </div>
@@ -1551,7 +1569,7 @@
             <div style="background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.4); border-radius:10px; padding:10px 12px; margin-top:8px;">
               <div style="color:#22c55e; font-weight:800; font-size:0.86rem;">✅ تحويل ${chName} — اختار: دفع الأوردر كامل</div>
               <div style="font-size:0.82rem; margin-top:4px; display:flex; flex-wrap:wrap; gap:12px;">
-                <span>مدفوع بالكامل: <strong style="color:#22c55e;">${o.paidAmountNow} ج.م</strong></span>
+                <span>${o.paymentStatus === 'pending_verification' ? 'قيمة التحويل المتوقعة (بانتظار التحقق):' : 'مدفوع بالكامل:'} <strong style="color:#22c55e;">${Number(o.paidAmountNow) || 0} ج.م</strong></span>
                 <span>متبقي عند الاستلام: <strong>0 ج.م</strong></span>
               </div>
               ${o.transferSender ? `<div style="font-size:0.78rem; color:var(--text-secondary); margin-top:3px;">حساب المحوّل: ${escapeHtml(o.transferSender)}</div>` : ''}
@@ -1561,7 +1579,7 @@
           payBadgeHtml = `
             <div style="background:rgba(255,255,255,0.04); border:1px solid var(--border-color); border-radius:10px; padding:10px 12px; margin-top:8px;">
               <div style="font-weight:800; font-size:0.86rem;">💵 دفع عند الاستلام (COD)</div>
-              <div style="font-size:0.82rem; margin-top:4px;">المطلوب تحصيله من العميل عند الاستلام: <strong style="color:#fff;">${o.total} ج.م</strong></div>
+              <div style="font-size:0.82rem; margin-top:4px;">المطلوب تحصيله من العميل عند الاستلام: <strong style="color:#fff;">${Number(o.total) || 0} ج.م</strong></div>
             </div>
           `;
         }
@@ -1569,13 +1587,13 @@
         const itemsHtml = (o.items || []).map(it => `
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.05); font-size:0.84rem;">
             <div style="display:flex; align-items:center; gap:8px;">
-              <img src="${it.image || 'assets/img/placeholder.svg'}" style="width:36px; height:36px; object-fit:cover; border-radius:6px;">
+              <img src="${escapeHtml(resolveAdminAssetUrl(it.image || 'assets/img/placeholder.svg'))}" style="width:36px; height:36px; object-fit:cover; border-radius:6px;" alt="">
               <div>
                 <div style="font-weight:700;">${escapeHtml(it.name)}</div>
-                <div style="font-size:0.76rem; color:var(--text-secondary);">مقاس: ${escapeHtml(it.size)} · الكمية: ${it.quantity}</div>
+                <div style="font-size:0.76rem; color:var(--text-secondary);">مقاس: ${escapeHtml(it.size)} · الكمية: ${Number(it.quantity) || 0}</div>
               </div>
             </div>
-            <strong>${it.totalPrice} ج.م</strong>
+            <strong>${Number(it.totalPrice) || 0} ج.م</strong>
           </div>
         `).join('');
 
@@ -1588,11 +1606,11 @@
                 <span style="font-size:0.76rem; color:var(--text-secondary);">${formatArabicDate(o.createdAt)}</span>
               </div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <select class="form-control" style="width:auto; padding:6px 10px; font-size:0.82rem;" onchange="updateAdminOrderStatus('${o.orderId}', this.value)">
+                <select class="form-control" style="width:auto; padding:6px 10px; font-size:0.82rem;" onchange="updateAdminOrderStatus(${safeJsArg(o.orderId)}, this.value)">
                   ${Object.entries(ORDER_STATUS_META).map(([k, m]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${m.label}</option>`).join('')}
                 </select>
-                ${o.receiptImage ? `<button type="button" class="btn btn-dark" style="font-size:0.8rem; border-color:rgba(234,179,8,0.45); color:#eab308;" onclick="openReceiptLightbox('${escapeHtml(o.receiptImage)}', '${escapeHtml(o.orderId)}')">🖼️ عرض إيصال التحويل</button>` : ''}
-                <button type="button" class="btn btn-dark" style="font-size:0.8rem; color:#ef4444; border-color:rgba(239,68,68,0.35);" onclick="deleteAdminOrder('${o.orderId}')">🗑️ حذف</button>
+                ${o.receiptImage ? `<button type="button" class="btn btn-dark" style="font-size:0.8rem; border-color:rgba(234,179,8,0.45); color:#eab308;" onclick="openReceiptLightbox(${safeJsArg(o.receiptImage)}, ${safeJsArg(o.orderId)})">🖼️ عرض إيصال التحويل</button>` : ''}
+                <button type="button" class="btn btn-dark" style="font-size:0.8rem; color:#ef4444; border-color:rgba(239,68,68,0.35);" onclick="deleteAdminOrder(${safeJsArg(o.orderId)})">🗑️ حذف</button>
               </div>
             </div>
 
@@ -1601,7 +1619,7 @@
                 <div style="font-size:0.84rem; line-height:1.75;">
                   <div><strong>👤 العميل:</strong> ${escapeHtml(o.customer?.name)}</div>
                   <div><strong>📞 الموبايل:</strong> <a href="tel:${escapeHtml(o.customer?.phone)}" style="color:#38bdf8; direction:ltr; unicode-bidi:embed;">${escapeHtml(o.customer?.phone)}</a>${o.customer?.phone2 ? ` · <a href="tel:${escapeHtml(o.customer.phone2)}" style="color:#38bdf8;">${escapeHtml(o.customer.phone2)}</a>` : ''}</div>
-                  <div><strong>📍 المحافظة:</strong> ${escapeHtml(o.customer?.governorate)}${o.customer?.city ? ' - ' + escapeHtml(o.customer.city) : ''} (شحن: ${o.shippingFee} ج.م)</div>
+                  <div><strong>📍 المحافظة:</strong> ${escapeHtml(o.customer?.governorate)}${o.customer?.city ? ' - ' + escapeHtml(o.customer.city) : ''} (شحن: ${Number(o.shippingFee) || 0} ج.م)</div>
                   <div><strong>🏠 العنوان:</strong> ${escapeHtml(o.customer?.address)}</div>
                   ${o.customer?.notes ? `<div><strong>📝 ملاحظات:</strong> ${escapeHtml(o.customer.notes)}</div>` : ''}
                 </div>
@@ -1612,8 +1630,8 @@
                 <div style="font-size:0.8rem; font-weight:800; color:var(--text-secondary); margin-bottom:6px;">المنتجات المطلوبة:</div>
                 ${itemsHtml}
                 <div style="display:flex; justify-content:space-between; font-size:0.84rem; margin-top:8px;">
-                  <span>المنتجات: ${o.subtotal} ج.م + الشحن: ${o.shippingFee} ج.م</span>
-                  <strong style="font-size:0.95rem;">الإجمالي: ${o.total} ج.م</strong>
+                  <span>المنتجات: ${Number(o.subtotal) || 0} ج.م + الشحن: ${Number(o.shippingFee) || 0} ج.م</span>
+                  <strong style="font-size:0.95rem;">الإجمالي: ${Number(o.total) || 0} ج.م</strong>
                 </div>
               </div>
             </div>
@@ -1661,7 +1679,9 @@
       const resolvedSrc = (cleanSrc.startsWith('/assets/img/receipts/') || cleanSrc.startsWith('/assets/img/uploads/')) && REIGN_API_ORIGIN
         ? (REIGN_API_ORIGIN + cleanSrc)
         : cleanSrc;
-      document.getElementById('lightbox-img').src = resolvedSrc;
+      const lightboxImg = document.getElementById('lightbox-img');
+      lightboxImg.crossOrigin = 'use-credentials';
+      lightboxImg.src = resolvedSrc;
       document.getElementById('lightbox-caption').textContent = `صورة إيصال التحويل — طلب #${orderId}`;
       modal.style.display = 'flex';
     };
@@ -1880,7 +1900,7 @@
       if (!clean) return 'assets/img/placeholder.svg';
       const lower = clean.toLowerCase();
       if (lower.startsWith('javascript:') || lower.startsWith('vbscript:')) return 'assets/img/placeholder.svg';
-      if (/^(https?:|data:|blob:)/i.test(clean)) return clean;
+      if (/^https:\/\//i.test(clean) || /^data:image\/(?:png|jpeg|jpg|webp);base64,/i.test(clean) || /^blob:/i.test(clean)) return clean;
       const rel = clean.replace(/^\/+/, '');
       if (REIGN_API_ORIGIN && (rel.startsWith('assets/img/uploads/') || rel.startsWith('assets/img/receipts/'))) {
         return REIGN_API_ORIGIN + '/' + rel;
@@ -1938,6 +1958,67 @@
         label: String((item && item.label) || '').trim()
       }));
       renderAdminHeroSlides();
+      const sizeGuide = s && s.sizeGuide && typeof s.sizeGuide === 'object' && !Array.isArray(s.sizeGuide)
+        ? s.sizeGuide
+        : { M: { weight: '55 - 70 كجم', height: '165 - 175 سم', waist: '30 - 32' }, L: { weight: '70 - 85 كجم', height: '173 - 183 سم', waist: '33 - 35' }, XL: { weight: '85 - 100 كجم', height: '178 - 188 سم', waist: '36 - 38' }, XXL: { weight: '100 - 115 كجم', height: '182 - 195 سم', waist: '39 - 42' } };
+      sizeGuideRows = Object.entries(sizeGuide).slice(0, 30).map(([name, values]) => ({
+        name: String(name), weight: String(values?.weight || ''), height: String(values?.height || ''), waist: String(values?.waist || '')
+      }));
+      renderAdminSizeGuide();
+    }
+
+    function renderAdminSizeGuide() {
+      const container = document.getElementById('admin-size-guide-list');
+      if (!container) return;
+      container.innerHTML = sizeGuideRows.map((row, index) => `
+        <div data-size-guide-row="${index}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr)) auto;gap:10px;align-items:end;padding:12px;border:1px solid var(--border-color);border-radius:10px;">
+          <div class="form-group" style="margin:0"><label>اسم المقاس</label><input class="form-control" data-field="name" maxlength="24" value="${escapeHtml(row.name)}" placeholder="مثال: M"></div>
+          <div class="form-group" style="margin:0"><label>الوزن (كجم)</label><input class="form-control" data-field="weight" maxlength="40" value="${escapeHtml(row.weight)}" placeholder="55 - 70"></div>
+          <div class="form-group" style="margin:0"><label>الطول (سم)</label><input class="form-control" data-field="height" maxlength="40" value="${escapeHtml(row.height)}" placeholder="165 - 175"></div>
+          <div class="form-group" style="margin:0"><label>محيط الخصر (بوصة)</label><input class="form-control" data-field="waist" maxlength="40" value="${escapeHtml(row.waist)}" placeholder="30 - 32"></div>
+          <button type="button" class="btn btn-dark" onclick="removeSizeGuideRow(${index})" aria-label="حذف المقاس">🗑️ حذف</button>
+        </div>`).join('') || '<p style="color:var(--text-secondary)">لا توجد مقاسات. أضف مقاساً جديداً للبدء.</p>';
+    }
+
+    window.addSizeGuideRow = function() {
+      if (sizeGuideRows.length >= 30) return showToast('الحد الأقصى 30 مقاساً');
+      sizeGuideRows.push({ name: '', weight: '', height: '', waist: '' });
+      renderAdminSizeGuide();
+      document.querySelector('#admin-size-guide-list [data-size-guide-row]:last-child [data-field="name"]')?.focus();
+    };
+
+    window.removeSizeGuideRow = function(index) {
+      sizeGuideRows.splice(index, 1);
+      renderAdminSizeGuide();
+    };
+
+    async function saveSizeGuideSettings() {
+      const rows = [...document.querySelectorAll('#admin-size-guide-list [data-size-guide-row]')];
+      const next = {};
+      for (const row of rows) {
+        const read = (field) => row.querySelector(`[data-field="${field}"]`)?.value.trim() || '';
+        const name = read('name');
+        if (!name || !read('weight') || !read('height') || !read('waist')) {
+          showToast('أكمل كل بيانات المقاسات قبل الحفظ');
+          return;
+        }
+        if (Object.prototype.hasOwnProperty.call(next, name)) {
+          showToast('اسم المقاس مكرر؛ استخدم أسماء مختلفة');
+          return;
+        }
+        next[name] = { weight: read('weight'), height: read('height'), waist: read('waist') };
+      }
+      if (!rows.length) return showToast('أضف مقاساً واحداً على الأقل');
+      const saved = await persistStoreSettings(
+        { ...currentSettings, sizeGuide: next },
+        document.getElementById('save-size-guide-btn'),
+        '💾 حفظ دليل المقاسات وتطبيقه فوراً',
+        'تم حفظ دليل المقاسات وتطبيقه على الموقع ✓'
+      );
+      if (saved) {
+        sizeGuideRows = Object.entries(saved.sizeGuide || next).map(([name, values]) => ({ name, ...values }));
+        renderAdminSizeGuide();
+      }
     }
 
     function renderAdminHeroSlides() {
@@ -2708,17 +2789,16 @@
       }, 3500);
     }
 
-    // Verify existing Bearer token on page load
+    // Restore the server-side admin session on page load.
     (async function checkAdminSession() {
-      const token = getAdminToken();
-      if (!token) return;
       try {
-        const res = await fetch('/api/admin/verify', { headers: authHeaders() });
+        const res = await fetch('/api/admin/verify', { credentials: 'include' });
         const json = await res.json();
         if (json && json.authenticated) {
+          if (json.csrfToken) sessionStorage.setItem('reign_admin_csrf', json.csrfToken);
           showDashboard();
         } else {
-          sessionStorage.removeItem('reign_admin_token');
+          sessionStorage.removeItem('reign_admin_csrf');
           sessionStorage.removeItem('reign_admin_auth');
         }
       } catch (e) {}

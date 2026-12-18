@@ -20,7 +20,7 @@ export const SHIPPING_ZONE_LABELS = {
   upper_egypt: "الصعيد والبحر الأحمر ومطروح وسيناء"
 };
 
-export const ORDER_STATUSES = ["confirmed", "processing", "shipped", "delivered", "cancelled"];
+export const ORDER_STATUSES = ["pending_payment", "confirmed", "processing", "shipped", "delivered", "cancelled"];
 
 let schemaInitialized = false;
 
@@ -31,7 +31,10 @@ export async function ensureSchema(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS orders (order_id TEXT PRIMARY KEY, status TEXT NOT NULL, created_at TEXT NOT NULL, data TEXT NOT NULL)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at DESC)`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS uploads (filename TEXT PRIMARY KEY, type TEXT NOT NULL, mime_type TEXT NOT NULL, data_b64 TEXT NOT NULL, created_at TEXT NOT NULL)`)
+    db.prepare(`CREATE TABLE IF NOT EXISTS uploads (filename TEXT PRIMARY KEY, type TEXT NOT NULL, mime_type TEXT NOT NULL, data_b64 TEXT NOT NULL, created_at TEXT NOT NULL)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, csrf_token TEXT NOT NULL, expires_at INTEGER NOT NULL)`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS rate_limits (bucket_key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, request_count INTEGER NOT NULL)`)
   ]);
   schemaInitialized = true;
 }
@@ -93,15 +96,23 @@ export function sanitizeHeroSlides(raw) {
   const cleaned = [];
   for (const item of raw) {
     if (!item || typeof item !== "object") continue;
-    const image = String(item.image || "").trim();
+    const image = sanitizeImageSrc(item.image);
     if (!image) continue;
-    const lower = image.toLowerCase();
-    if (lower.startsWith("javascript:") || lower.startsWith("vbscript:")) continue;
     const label = String(item.label || "").trim().slice(0, 120);
     cleaned.push({ image, label });
     if (cleaned.length >= 12) break;
   }
   return cleaned.length > 0 ? cleaned : DEFAULT_HERO_SLIDES.map((s) => ({ ...s }));
+}
+
+function sanitizeImageSrc(raw) {
+  const image = String(raw || "").trim();
+  if (/^https:\/\//i.test(image)) {
+    try { const parsed = new URL(image); return parsed.username || parsed.password ? "" : image.slice(0, 1000); } catch { return ""; }
+  }
+  const relative = image.replace(/^\/+/, "");
+  if (!/^assets\/img\/[a-zA-Z0-9_./-]{1,400}$/.test(relative) || relative.split("/").includes("..")) return "";
+  return relative;
 }
 
 export function defaultSettings() {
@@ -138,26 +149,100 @@ export function sanitizeSettings(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
   const rates = src.shippingRates && typeof src.shippingRates === "object" ? src.shippingRates : {};
   const pay = src.paymentSettings && typeof src.paymentSettings === "object" ? src.paymentSettings : {};
+  const rate = (key) => {
+    const value = Number(rates[key] ?? base.shippingRates[key]);
+    return Number.isFinite(value) && value >= 0 && value <= 10_000 ? Math.round(value * 100) / 100 : base.shippingRates[key];
+  };
+  const instaPay = String(pay.instapayId ?? base.paymentSettings.instapayId).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 120);
+  const walletCandidate = String(pay.walletNumber ?? src.walletNumber ?? base.paymentSettings.walletNumber).trim();
   return {
-    storeName: typeof src.storeName === "string" && src.storeName.trim() ? src.storeName.trim() : base.storeName,
-    storeSlogan: typeof src.storeSlogan === "string" && src.storeSlogan.trim() ? src.storeSlogan.trim() : base.storeSlogan,
+    storeName: typeof src.storeName === "string" && src.storeName.trim() ? src.storeName.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 60) : base.storeName,
+    storeSlogan: typeof src.storeSlogan === "string" && src.storeSlogan.trim() ? src.storeSlogan.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 100) : base.storeSlogan,
     currency: base.currency,
     paymentSettings: {
-      instapayId: String(pay.instapayId !== undefined ? pay.instapayId : base.paymentSettings.instapayId).trim(),
-      walletNumber: String(pay.walletNumber !== undefined ? pay.walletNumber : (src.walletNumber || base.paymentSettings.walletNumber)).trim()
+      instapayId: instaPay || base.paymentSettings.instapayId,
+      walletNumber: /^[0-9+()\s-]{7,20}$/.test(walletCandidate) ? walletCandidate : base.paymentSettings.walletNumber
     },
     shippingRates: {
-      cairo_giza: Math.max(0, Number(rates.cairo_giza ?? base.shippingRates.cairo_giza) || 0),
-      sharqia: Math.max(0, Number(rates.sharqia ?? base.shippingRates.sharqia) || 0),
-      alex_delta: Math.max(0, Number(rates.alex_delta ?? base.shippingRates.alex_delta) || 0),
-      upper_egypt: Math.max(0, Number(rates.upper_egypt ?? base.shippingRates.upper_egypt) || 0)
+      cairo_giza: rate("cairo_giza"),
+      sharqia: rate("sharqia"),
+      alex_delta: rate("alex_delta"),
+      upper_egypt: rate("upper_egypt")
     },
-    announcement: typeof src.announcement === "string" ? src.announcement.trim() : base.announcement,
+    announcement: typeof src.announcement === "string" ? src.announcement.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 300) : base.announcement,
     catalogTitle: typeof src.catalogTitle === "string" && src.catalogTitle.trim() ? src.catalogTitle.trim().slice(0, 80) : base.catalogTitle,
     categories: sanitizeCategories(src.categories),
-    heroBadge: src.heroBadge !== undefined ? String(src.heroBadge).trim().slice(0, 100) : base.heroBadge,
+    heroBadge: src.heroBadge !== undefined ? String(src.heroBadge).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 100) : base.heroBadge,
     heroSlides: sanitizeHeroSlides(src.heroSlides),
-    sizeGuide: src.sizeGuide && typeof src.sizeGuide === "object" ? src.sizeGuide : base.sizeGuide
+    sizeGuide: sanitizeSizeGuide(src.sizeGuide)
+  };
+}
+
+export function sanitizeSizeGuide(raw) {
+  const fallback = defaultSettings().sizeGuide;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return fallback;
+  const result = {};
+  for (const [rawName, rawValues] of Object.entries(raw).slice(0, 30)) {
+    const name = String(rawName).trim().slice(0, 24);
+    if (!name || !rawValues || typeof rawValues !== "object" || Array.isArray(rawValues)) continue;
+    const clean = (value) => String(value || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 40);
+    const weight = clean(rawValues.weight);
+    const height = clean(rawValues.height);
+    const waist = clean(rawValues.waist);
+    if (!weight || !height || !waist) continue;
+    result[name] = { weight, height, waist };
+  }
+  return Object.keys(result).length ? result : fallback;
+}
+
+export function sanitizeProduct(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const id = String(raw.id || "").trim();
+  if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id)) return null;
+  const safeText = (value, max, fallback = "") => String(value ?? fallback).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
+  const imagePath = (value) => {
+    const image = String(value || "").trim();
+    if (/^https:\/\//i.test(image)) {
+      try { const parsed = new URL(image); return parsed.username || parsed.password ? "" : image.slice(0, 1000); } catch { return ""; }
+    }
+    const relative = image.replace(/^\/+/, "");
+    if (!/^assets\/img\/[a-zA-Z0-9_./%-]{1,400}$/.test(relative) || relative.split("/").includes("..")) return "";
+    return relative;
+  };
+  const name = safeText(raw.name || raw.name_ar, 160);
+  const nameAr = safeText(raw.name_ar || raw.name, 160);
+  const price = Number(raw.price);
+  const stock = Number(raw.stock ?? 50);
+  if (!name || !Number.isFinite(price) || price < 0 || price > 1_000_000 || !Number.isInteger(stock) || stock < 0 || stock > 1_000_000) return null;
+  const imageCandidates = Array.isArray(raw.images) ? raw.images.slice(0, 12).map(imagePath).filter(Boolean) : [];
+  const primaryImage = imagePath(raw.image) || imageCandidates[0] || "assets/img/placeholder.svg";
+  if (!imageCandidates.length) imageCandidates.push(primaryImage);
+  const oldPriceValue = raw.old_price == null || raw.old_price === "" ? null : Number(raw.old_price);
+  const oldPrice = Number.isFinite(oldPriceValue) && oldPriceValue > price && oldPriceValue <= 1_000_000 ? oldPriceValue : null;
+  const sizes = (Array.isArray(raw.sizes) ? raw.sizes : ["M, L", "XL, XXL"])
+    .slice(0, 20).map(size => safeText(size, 24)).filter(Boolean);
+  const safeSizes = [...new Set(sizes)];
+  return {
+    id,
+    name,
+    name_ar: nameAr,
+    subtitle: safeText(raw.subtitle, 200),
+    subtitle_ar: safeText(raw.subtitle_ar, 200),
+    price,
+    old_price: oldPrice,
+    discount: safeText(raw.discount, 80),
+    category: safeText(raw.category || "wide-leg", 40),
+    featured: Boolean(raw.featured),
+    badge: safeText(raw.badge, 60),
+    badge_en: safeText(raw.badge_en, 60),
+    image: primaryImage,
+    hover_image: imagePath(raw.hover_image) || imageCandidates[1] || primaryImage,
+    images: imageCandidates,
+    description: safeText(raw.description, 2000),
+    features: (Array.isArray(raw.features) ? raw.features : []).slice(0, 20).map(item => safeText(item, 240)).filter(Boolean),
+    sizes: safeSizes.length ? safeSizes : ["M, L", "XL, XXL"],
+    stock,
+    has_discount: Boolean(oldPrice && oldPrice > price)
   };
 }
 
@@ -258,19 +343,21 @@ export async function clearRateLimit(db, bucketKey) {
 export async function getProducts(db) {
   await ensureSchema(db);
   const { results } = await db.prepare("SELECT data FROM products ORDER BY sort_order ASC, rowid ASC").all();
-  return (results || []).map(r => JSON.parse(r.data));
+  return (results || []).map(r => sanitizeProduct(JSON.parse(r.data))).filter(Boolean);
 }
 
 export async function saveProduct(db, prod, sortOrder = null) {
   await ensureSchema(db);
+  const clean = sanitizeProduct(prod);
+  if (!clean) throw new Error("Invalid product data");
   if (sortOrder === null) {
     const maxRow = await db.prepare("SELECT COALESCE(MAX(sort_order), -1) AS m FROM products").first();
     sortOrder = Number((maxRow && maxRow.m) ?? -1) + 1;
   }
   await db.prepare(
     "INSERT INTO products (id, sort_order, data) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data"
-  ).bind(prod.id, sortOrder, JSON.stringify(prod)).run();
-  return prod;
+  ).bind(clean.id, sortOrder, JSON.stringify(clean)).run();
+  return clean;
 }
 
 export async function deleteProductById(db, prodId) {
@@ -398,6 +485,9 @@ export async function updateOrderStatusById(db, orderId, newStatus) {
 
   const order = await getOrderById(db, orderId);
   if (!order) return { ok: false, statusCode: 404, error: "الطلب غير موجود" };
+  if (order.paymentStatus === "pending_verification" && ["processing", "shipped", "delivered"].includes(cleanStatus)) {
+    return { ok: false, statusCode: 409, error: "راجع إيصال الدفع وأكد الطلب قبل بدء التجهيز أو الشحن" };
+  }
 
   const prevStatus = order.status;
   if (prevStatus !== "cancelled" && cleanStatus === "cancelled") {
@@ -416,6 +506,11 @@ export async function updateOrderStatusById(db, orderId, newStatus) {
 
   const historyEntry = { status: cleanStatus, timestamp: new Date().toISOString() };
   order.status = cleanStatus;
+  if (cleanStatus === "confirmed" && order.paymentStatus === "pending_verification") {
+    order.paymentStatus = "verified";
+    order.paymentVerified = true;
+    order.paymentVerifiedAt = historyEntry.timestamp;
+  }
   order.statusHistory = Array.isArray(order.statusHistory) ? [...order.statusHistory, historyEntry] : [historyEntry];
 
   await saveOrderRecord(db, order);

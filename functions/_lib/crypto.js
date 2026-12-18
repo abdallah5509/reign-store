@@ -16,54 +16,6 @@ export async function sha256Hex(text) {
   return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
-export async function hmacSha256Hex(secret, message) {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(String(secret)),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, encoder.encode(String(message)));
-  return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, "0")).join("");
-}
-
-export async function resolveAuthSecret(env) {
-  if (env && env.ADMIN_SECRET) return String(env.ADMIN_SECRET);
-  const pin = getAdminPin(env);
-  return sha256Hex(`reign::${pin}::secret-v2`);
-}
-
-export function getAdminPin(env) {
-  return String((env && env.ADMIN_PIN) || "").trim();
-}
-
-export async function createAdminToken(env, ttlMs = 7 * 24 * 60 * 60 * 1000) {
-  const secret = await resolveAuthSecret(env);
-  const expiry = Date.now() + ttlMs;
-  const sig = await hmacSha256Hex(secret, String(expiry));
-  return `${expiry}.${sig}`;
-}
-
-export async function isValidAdminToken(token, env) {
-  if (!token || typeof token !== "string") return false;
-  const parts = token.split(".");
-  if (parts.length !== 2) return false;
-  const [expiry, sig] = parts;
-  if (!expiry || !sig || Number(expiry) < Date.now()) return false;
-  const secret = await resolveAuthSecret(env);
-  const expected = await hmacSha256Hex(secret, expiry);
-  return timingSafeEqualStr(sig, expected);
-}
-
-export async function isAdminRequest(request, env) {
-  const pin = getAdminPin(env);
-  if (!pin) return false;
-  const header = request.headers.get("Authorization") || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  return isValidAdminToken(token, env);
-}
-
 export function randomHex(byteCount = 16) {
   const buf = new Uint8Array(byteCount);
   crypto.getRandomValues(buf);

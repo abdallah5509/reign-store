@@ -3,6 +3,7 @@ const path = require("path");
 const crypto = require("crypto");
 
 const STATUS_META = {
+  pending_payment: { ar: "بانتظار مراجعة إيصال الدفع", icon: "💳" },
   confirmed: { ar: "مؤكد / جديد", icon: "🆕" },
   processing: { ar: "جاري التجهيز", icon: "🔄" },
   shipped: { ar: "تم الشحن", icon: "🚚" },
@@ -28,7 +29,7 @@ const BOT_COMMANDS = [
   { command: "orders", description: "عرض آخر 8 طلبات في المتجر" },
   { command: "stats", description: "إحصائيات المبيعات والزوار والمخزون" },
   { command: "stock", description: "مراقبة مخزون المنتجات الحالي" },
-  { command: "order", description: "فتح تفاصيل طلب برقم (مثال: /order REIGN-1234)" },
+  { command: "order", description: "فتح تفاصيل طلب برقم الطلب" },
   { command: "link", description: "ربط الحساب بالإشعارات بكود الإدارة" },
   { command: "id", description: "معرفة رقم Chat ID الخاص بحسابك" },
   { command: "help", description: "عرض أوامر البوت والمساعدة" }
@@ -88,7 +89,7 @@ function createReignTelegramBot(deps) {
     updateOrderStatusById,
     computeDashboardStats,
     getUploadBufferByFilename,
-    verifyAdminPin
+    verifyTelegramLinkSecret
   } = deps;
 
   let pollActive = false;
@@ -509,13 +510,12 @@ function createReignTelegramBot(deps) {
       if (!providedPin) {
         await telegramRequest(token, "sendMessage", {
           chat_id: chatId,
-          text: "اكتب الأمر متبوعاً برمز الدخول السري للوحة التحكم، مثال:\n<code>/link 1234</code>",
-          parse_mode: "HTML"
+          text: "اكتب /link متبوعاً بسر ربط تيليجرام المضبوط في TELEGRAM_LINK_SECRET."
         });
         return;
       }
 
-      if (!verifyAdminPin(providedPin)) {
+      if (!verifyTelegramLinkSecret(providedPin)) {
         attempt.count += 1;
         if (attempt.count >= 5) attempt.lockUntil = now + 15 * 60 * 1000;
         linkAttempts.set(chatId, attempt);
@@ -578,7 +578,7 @@ function createReignTelegramBot(deps) {
           `• /orders — أحدث 8 طلبات`,
           `• /stats — إحصائيات المبيعات والزوار`,
           `• /stock — مخزون المنتجات`,
-          `• /order REIGN-1234 — فتح طلب محدد`,
+          `• /order <رقم الطلب> — فتح طلب محدد`,
           `• /unlink — إيقاف الإشعارات لهذا الحساب`
         ].join("\n"),
         parse_mode: "HTML",
@@ -607,7 +607,7 @@ function createReignTelegramBot(deps) {
       return;
     }
 
-    // Lookup specific order by `/order REIGN-1234` or direct `REIGN-1234` / `1234`
+    // Lookup specific order by its opaque order ID.
     const orderCmdMatch = rawText.match(/^\/order(?:@\S+)?\s+([^\s]+)$/i) || rawText.match(/^(?:REIGN-?)?(\d{4,6})$/i);
     if (orderCmdMatch) {
       const query = orderCmdMatch[1].toUpperCase();
@@ -627,7 +627,7 @@ function createReignTelegramBot(deps) {
 
     await telegramRequest(token, "sendMessage", {
       chat_id: chatId,
-      text: "اختر من القائمة بالأسفل أو اكتب رقم الطلب (مثال: <code>REIGN-1234</code>) لعرضه وتعديل حالته.",
+      text: "اختر من القائمة بالأسفل أو اكتب رقم الطلب لعرضه وتعديل حالته.",
       parse_mode: "HTML",
       reply_markup: mainMenuKeyboard()
     });

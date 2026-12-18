@@ -1,7 +1,10 @@
 # Environment & Secrets
 .env
 .env.*
+!.env.example
 data/telegram.json
+*.pem
+*.key
 deploy.bat
 
 # Dependencies
